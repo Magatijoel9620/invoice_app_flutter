@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/design_tokens.dart';
 import '../core/formatters.dart';
 import '../core/invoice_status.dart';
 import '../models/invoice.dart';
@@ -12,15 +13,53 @@ import 'widgets/app_card.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/stat_card.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   final VoidCallback onCreateInvoice;
 
   const DashboardScreen({super.key, required this.onCreateInvoice});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _revealController;
+  late final List<CurvedAnimation> _sectionAnimations;
+
+  @override
+  void initState() {
+    super.initState();
+    _revealController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 760),
+    );
+    _sectionAnimations = List.generate(12, (index) {
+      final start = (index * 0.105).clamp(0.0, 0.72).toDouble();
+      return CurvedAnimation(
+        parent: _revealController,
+        curve: Interval(start, 1, curve: AppMotion.enterCurve),
+      );
+    });
+    _revealController.forward();
+  }
+
+  @override
+  void dispose() {
+    for (final animation in _sectionAnimations) {
+      animation.dispose();
+    }
+    _revealController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final business = ref.watch(businessProvider);
     final invoices = ref.watch(invoicesProvider);
+
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -30,37 +69,72 @@ class DashboardScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
         children: [
-          business.when(
-            data: (b) => _greeting(context, b.name),
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => _errorCard(
-              context,
-              'Business unavailable',
-              '$e',
-              () => ref.invalidate(businessProvider),
+          _reveal(
+            context,
+            index: 0,
+            reduceMotion: reduceMotion,
+            child: business.when(
+              data: (b) => _greeting(context, b.name),
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => _errorCard(
+                context,
+                'Business unavailable',
+                '$e',
+                () => ref.invalidate(businessProvider),
+              ),
             ),
           ),
 
           const SizedBox(height: 16),
 
-          _hero(context),
+          _reveal(
+            context,
+            index: 1,
+            reduceMotion: reduceMotion,
+            child: _hero(context),
+          ),
 
           const SizedBox(height: 18),
 
-          invoices.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(36),
-              child: Center(child: CircularProgressIndicator()),
+          AnimatedSwitcher(
+            duration: reduceMotion ? Duration.zero : AppMotion.standard,
+            switchInCurve: AppMotion.enterCurve,
+            child: invoices.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(36),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (e, _) => _errorCard(
+                context,
+                'Could not load invoices',
+                'Your dashboard could not be refreshed.',
+                () => ref.invalidate(invoicesProvider),
+              ),
+              data: (items) => _content(context, ref, items),
             ),
-            error: (e, _) => _errorCard(
-              context,
-              'Could not load invoices',
-              'Your dashboard could not be refreshed.',
-              () => ref.invalidate(invoicesProvider),
-            ),
-            data: (items) => _content(context, ref, items),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _reveal(
+    BuildContext context, {
+    required int index,
+    required bool reduceMotion,
+    required Widget child,
+  }) {
+    if (reduceMotion) return child;
+    final animation = _sectionAnimations[index.clamp(0, 11).toInt()];
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) => Opacity(
+        opacity: animation.value,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - animation.value)),
+          child: child,
+        ),
       ),
     );
   }
@@ -144,7 +218,7 @@ class DashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 15),
           FilledButton.tonalIcon(
-            onPressed: onCreateInvoice,
+            onPressed: widget.onCreateInvoice,
             icon: const Icon(Icons.add_rounded),
             label: const Text('Create invoice'),
           ),
@@ -191,35 +265,65 @@ class DashboardScreen extends ConsumerWidget {
         // ---------------------------------------------------------------------
         // KPI CARDS
         // ---------------------------------------------------------------------
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.55,
-          children: [
-            StatCard(
-              label: 'Invoiced',
-              value: compactMoney(invoiced),
-              icon: Icons.receipt_long_rounded,
-            ),
-            StatCard(
-              label: 'Collected',
-              value: compactMoney(collected),
-              icon: Icons.payments_rounded,
-            ),
-            StatCard(
-              label: 'Outstanding',
-              value: compactMoney(outstanding),
-              icon: Icons.account_balance_wallet_rounded,
-            ),
-            StatCard(
-              label: 'Overdue',
-              value: '$overdue',
-              icon: Icons.warning_amber_rounded,
-            ),
-          ],
+        _reveal(
+          context,
+          index: 2,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'This month',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    Text(
+                      'Invoiced · collected',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.55,
+                children: [
+                  StatCard(
+                    label: 'Invoiced',
+                    value: compactMoney(invoiced),
+                    icon: Icons.receipt_long_rounded,
+                  ),
+                  StatCard(
+                    label: 'Collected',
+                    value: compactMoney(collected),
+                    icon: Icons.payments_rounded,
+                  ),
+                  StatCard(
+                    label: 'Outstanding',
+                    value: compactMoney(outstanding),
+                    icon: Icons.account_balance_wallet_rounded,
+                  ),
+                  StatCard(
+                    label: 'Overdue',
+                    value: '$overdue',
+                    icon: Icons.warning_amber_rounded,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
 
         const SizedBox(height: 18),
@@ -227,36 +331,50 @@ class DashboardScreen extends ConsumerWidget {
         // ---------------------------------------------------------------------
         // COLLECTION TREND
         // ---------------------------------------------------------------------
-        _collectionTrendCard(context, active),
+        _reveal(
+          context,
+          index: 3,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: _collectionTrendCard(context, active),
+        ),
 
         const SizedBox(height: 18),
 
         // ---------------------------------------------------------------------
         // FINANCIAL / STATUS VISUALS
         // ---------------------------------------------------------------------
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 850;
+        _reveal(
+          context,
+          index: 4,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 850;
 
-            final financialCard = _financialSummaryCard(context, active);
+              final financialCard = _financialSummaryCard(context, active);
 
-            final statusCard = _invoiceStatusCard(context, active);
+              final statusCard = _invoiceStatusCard(context, active);
 
-            if (wide) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              if (wide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: financialCard),
+                    const SizedBox(width: 14),
+                    Expanded(child: statusCard),
+                  ],
+                );
+              }
+
+              return Column(
                 children: [
-                  Expanded(child: financialCard),
-                  const SizedBox(width: 14),
-                  Expanded(child: statusCard),
+                  financialCard,
+                  const SizedBox(height: 14),
+                  statusCard,
                 ],
               );
-            }
-
-            return Column(
-              children: [financialCard, const SizedBox(height: 14), statusCard],
-            );
-          },
+            },
+          ),
         ),
 
         const SizedBox(height: 22),
@@ -264,23 +382,28 @@ class DashboardScreen extends ConsumerWidget {
         // ---------------------------------------------------------------------
         // RECENT INVOICES
         // ---------------------------------------------------------------------
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Recent invoices',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        _reveal(
+          context,
+          index: 5,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent invoices',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+                ),
               ),
-            ),
-            if (active.isNotEmpty)
-              IconButton(
-                tooltip: 'Refresh',
-                onPressed: () => ref.invalidate(invoicesProvider),
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-          ],
+              if (active.isNotEmpty)
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: () => ref.invalidate(invoicesProvider),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+            ],
+          ),
         ),
 
         const SizedBox(height: 7),
@@ -291,25 +414,31 @@ class DashboardScreen extends ConsumerWidget {
             title: 'Your first invoice is waiting',
             message: 'Create an invoice to start tracking sales and payments.',
             actionLabel: 'Create invoice',
-            onAction: onCreateInvoice,
+            onAction: widget.onCreateInvoice,
           )
         else
-          ...active
-              .take(5)
-              .map(
-                (i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: AppCard(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => InvoiceDetailsScreen(invoiceId: i.id),
-                      ),
+          ...active.take(5).toList().asMap().entries.map((entry) {
+            final index = entry.key;
+            final invoice = entry.value;
+            return _reveal(
+              context,
+              index: 6 + index,
+              reduceMotion: MediaQuery.of(context).disableAnimations,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: AppCard(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          InvoiceDetailsScreen(invoiceId: invoice.id),
                     ),
-                    child: _invoiceRow(context, i),
                   ),
+                  child: _invoiceRow(context, invoice),
                 ),
               ),
+            );
+          }),
       ],
     );
   }
@@ -521,6 +650,8 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               Text(
                 i.number,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
@@ -535,19 +666,32 @@ class DashboardScreen extends ConsumerWidget {
             ],
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              money.format(i.total(i.vatRate)),
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              invoiceStatusLabel(status).toUpperCase(),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ],
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 112),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    money.format(i.total(i.vatRate)),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                invoiceStatusLabel(status).toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -666,10 +810,11 @@ class _TrendLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Row(
+    return Wrap(
+      spacing: 20,
+      runSpacing: 8,
       children: [
         _LegendDot(color: scheme.primary, label: 'Invoiced'),
-        const SizedBox(width: 20),
         _LegendDot(color: scheme.secondary, label: 'Collected'),
       ],
     );
@@ -1250,10 +1395,17 @@ class _FinancialBarChartState extends State<_FinancialBarChart> {
                               ),
                         ),
                       ),
-                      Text(
-                        compactMoney(item.$2),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            compactMoney(item.$2),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
                       ),
                     ],
                   ),
