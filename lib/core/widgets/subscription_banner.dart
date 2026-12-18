@@ -12,120 +12,167 @@ class SubscriptionBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final access = ref.watch(subscriptionAccessProvider);
+    final isLocked = !access.canWrite;
 
-    if (access.status == SubscriptionStatus.active) {
-      return const SizedBox.shrink();
+    // Expired trials and paid subscriptions use the locked/read-only treatment.
+    if (isLocked) {
+      return _buildBanner(
+        context,
+        title: 'Read-only · Editing locked',
+        message: 'Choose a plan to continue editing.',
+        icon: Icons.lock_outline_rounded,
+        isLocked: true,
+      );
     }
 
-    String title;
-    String message;
+    final days = access.daysRemaining;
 
     if (access.status == SubscriptionStatus.trialing) {
-      final days = access.daysRemaining;
-
       if (days == null || days > 3) {
         return const SizedBox.shrink();
       }
 
-      title = days == 1 ? 'Trial ends tomorrow' : 'Trial ending soon';
-
-      message = days == 1
+      final title = days == 0
+          ? 'Trial ends today'
+          : days == 1
+          ? 'Trial ends tomorrow'
+          : 'Trial ending soon';
+      final message = days == 0
           ? 'Upgrade to keep full access.'
-          : '$days days remaining on your trial.';
-    } else {
-      title = 'Read-only mode';
-      message =
-          'Your subscription is not active. Upgrade to create or change cloud data.';
+          : days == 1
+          ? '1 day left on your trial.'
+          : '$days days left on your trial.';
+
+      return _buildBanner(
+        context,
+        title: title,
+        message: message,
+        icon: Icons.workspace_premium_outlined,
+      );
     }
+
+    if (access.status == SubscriptionStatus.active) {
+      // A valid paid subscription receives its own warning, distinct from trial.
+      if (days == null || days > 3) {
+        return const SizedBox.shrink();
+      }
+
+      final title = days == 0
+          ? 'Subscription ends today'
+          : days == 1
+          ? 'Subscription ends tomorrow'
+          : 'Subscription ending soon';
+      final message = days == 0
+          ? 'Renew your plan to keep full access.'
+          : days == 1
+          ? '1 day left on your subscription.'
+          : '$days days left on your subscription.';
+
+      return _buildBanner(
+        context,
+        title: title,
+        message: message,
+        icon: Icons.workspace_premium_outlined,
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildBanner(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required IconData icon,
+    bool isLocked = false,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final foreground = isLocked
+        ? colorScheme.onErrorContainer
+        : colorScheme.onSecondaryContainer;
+    final background = isLocked
+        ? colorScheme.errorContainer
+        : colorScheme.secondaryContainer;
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(14),
+        color: background,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 520;
+          final textScale = MediaQuery.textScalerOf(context).scale(1);
+          final compact = constraints.maxWidth < 480 || textScale > 1.3;
 
-          if (compact) {
-            return Column(
+          final action = TextButton(
+            onPressed: () => _openSubscription(context),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              foregroundColor: foreground,
+            ),
+            child: Text(compact ? 'Plans' : 'View plans'),
+          );
+
+          final details = Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.workspace_premium_outlined),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            message,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        AppMotion.pageRoute(context,
-                          builder: (_) => const SubscriptionScreen(),
-                        ),
-                      );
-                    },
-                    child: const Text('View plans'),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: foreground,
                   ),
                 ),
+                Text(
+                  message,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: foreground),
+                ),
+              ],
+            ),
+          );
+
+          if (compact) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20, color: foreground),
+                const SizedBox(width: 8),
+                details,
+                const SizedBox(width: 4),
+                action,
               ],
             );
           }
 
           return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Icon(Icons.workspace_premium_outlined),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  ],
-                ),
-              ),
+              Icon(icon, size: 20, color: foreground),
               const SizedBox(width: 8),
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    AppMotion.pageRoute(context,
-                      builder: (_) => const SubscriptionScreen(),
-                    ),
-                  );
-                },
-                child: const Text('View plans'),
-              ),
+              details,
+              const SizedBox(width: 4),
+              action,
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _openSubscription(BuildContext context) {
+    Navigator.of(context).push(
+      AppMotion.pageRoute<void>(
+        context,
+        builder: (_) => const SubscriptionScreen(),
       ),
     );
   }
