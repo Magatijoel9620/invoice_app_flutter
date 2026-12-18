@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/design_tokens.dart';
 import '../../screens/subscription_screen.dart';
 import '../providers/subscription_providers.dart';
 
@@ -11,7 +13,7 @@ class SubscriptionActionGuard {
     if (access.canWrite) return true;
     Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
+    ).push(AppMotion.pageRoute(context,builder: (_) => const SubscriptionScreen()));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(

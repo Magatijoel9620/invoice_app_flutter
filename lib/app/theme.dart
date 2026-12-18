@@ -33,6 +33,15 @@ abstract final class AppTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       textTheme: _textTheme(colorScheme),
       iconTheme: IconThemeData(color: colorScheme.onSurfaceVariant),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(
+            AppSizes.minTouchTarget,
+            AppSizes.minTouchTarget,
+          ),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: scaffold,
         foregroundColor: colorScheme.onSurface,

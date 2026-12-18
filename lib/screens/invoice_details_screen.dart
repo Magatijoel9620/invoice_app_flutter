@@ -5,8 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 
-import '../core/guards/subscription_action_guard.dart';
+import '../app/design_tokens.dart';
 import '../core/formatters.dart';
+import '../core/guards/subscription_action_guard.dart';
 import '../core/invoice_status.dart';
 import '../models/business_profile.dart';
 import '../models/invoice.dart';
@@ -455,7 +456,7 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
     if (value == 'edit') {
       await Navigator.push(
         context,
-        MaterialPageRoute(
+        AppMotion.pageRoute(context,
           builder: (_) => CreateInvoiceScreen(invoice: invoice),
         ),
       );
@@ -482,7 +483,7 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
+          AppMotion.pageRoute(context,
             builder: (_) => InvoiceDetailsScreen(invoiceId: copy.id),
           ),
         );
@@ -505,6 +506,7 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
   ) async {
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => AlertDialog(
         title: Text(title),
         content: const Text(
@@ -555,7 +557,7 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
       if (!mounted) return;
       await Navigator.push(
         context,
-        MaterialPageRoute(
+        AppMotion.pageRoute(context,
           builder: (_) => PdfPreviewScreen(
             bytes: bytes,
             title: 'Receipt ${invoice.number}',
@@ -587,6 +589,7 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
     try {
       final result = await showDialog<Payment>(
         context: context,
+      animationStyle: AppMotion.overlayStyle(context),
         builder: (_) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: const Text('Record payment'),
@@ -692,7 +695,7 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
       if (!mounted) return;
       await Navigator.push(
         context,
-        MaterialPageRoute(
+        AppMotion.pageRoute(context,
           builder: (_) => PdfPreviewScreen(bytes: bytes, title: invoice.number),
         ),
       );

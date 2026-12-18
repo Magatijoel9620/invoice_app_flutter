@@ -150,7 +150,7 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
     if (userId == null || userId.isEmpty) return;
 
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(
+      AppMotion.pageRoute(context,
         builder: (_) => OnboardingScreen(
           userId: userId,
           onFinished: () => Navigator.of(context).pop(),
@@ -211,7 +211,8 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
                 onChanged: (value) => setState(() => _query = value),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search help topics',
+                  labelText: 'Search help topics',
+                  hintText: 'Search by topic, feature or keyword',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isEmpty
                       ? null
@@ -227,13 +228,29 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                label: topics.isEmpty
+                    ? 'No help topics found for ${_query.trim()}.'
+                    : '${topics.length} ${topics.length == 1 ? 'help topic' : 'help topics'} found.',
+                child: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      topics.isEmpty
+                          ? 'No results'
+                          : '${topics.length} ${topics.length == 1 ? 'topic' : 'topics'}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               AnimatedSwitcher(
                 duration: reduceMotion ? Duration.zero : AppMotion.standard,
                 child: topics.isEmpty
-                    ? _NoHelpResults(
-                        query: _query,
-                        key: const ValueKey('empty'),
-                      )
+                    ? _NoHelpResults(query: _query, key: const ValueKey('empty'))
                     : Column(
                         key: ValueKey('results-${_query.toLowerCase()}'),
                         children: [
@@ -264,18 +281,11 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
                                     alignment: Alignment.centerLeft,
                                     child: Chip(label: Text(topic.category)),
                                   ),
-                                  for (
-                                    var i = 0;
-                                    i < topic.instructions.length;
-                                    i++
-                                  )
+                                  for (var i = 0; i < topic.instructions.length; i++)
                                     Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 10,
-                                      ),
+                                      padding: const EdgeInsets.only(bottom: 10),
                                       child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           CircleAvatar(
                                             radius: 12,
@@ -286,8 +296,7 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
                                               '${i + 1}',
                                               style: theme.textTheme.labelSmall
                                                   ?.copyWith(
-                                                    color: theme
-                                                        .colorScheme
+                                                    color: theme.colorScheme
                                                         .onSecondaryContainer,
                                                     fontWeight: FontWeight.w800,
                                                   ),

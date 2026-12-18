@@ -303,6 +303,7 @@ class _AppShellState extends State<AppShell> {
     unawaited(
       showModalBottomSheet<_SecondaryDestination>(
         context: context,
+        sheetAnimationStyle: AppMotion.overlayStyle(context),
         useSafeArea: true,
         isScrollControlled: true,
         showDragHandle: true,
@@ -359,32 +360,8 @@ class _AppShellState extends State<AppShell> {
   void _create() => _open(const CreateInvoiceScreen());
 
   void _open(Widget page) {
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
     Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        transitionDuration: reduceMotion ? Duration.zero : AppMotion.overlay,
-        reverseTransitionDuration: reduceMotion
-            ? Duration.zero
-            : AppMotion.standard,
-        pageBuilder: (context, animation, secondaryAnimation) => page,
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: AppMotion.enterCurve,
-            reverseCurve: Curves.easeInCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
-      ),
+      AppMotion.pageRoute<void>(context, builder: (_) => page),
     );
   }
 }

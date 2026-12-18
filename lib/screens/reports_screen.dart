@@ -75,8 +75,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 : AppMotion.standard,
             switchInCurve: AppMotion.enterCurve,
             switchOutCurve: AppMotion.standardCurve,
-            transitionBuilder: (child, animation) =>
-                FadeTransition(opacity: animation, child: child),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: child,
+            ),
             child: KeyedSubtree(
               key: ValueKey<String>(
                 '${range?.start.millisecondsSinceEpoch ?? 'all'}:'
@@ -292,12 +294,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     onTap: customer == null
                         ? null
                         : () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CustomerProfileScreen(customer: customer!),
+                              context,
+                              AppMotion.pageRoute(context,
+                                builder: (_) => CustomerProfileScreen(
+                                  customer: customer!,
+                                ),
+                              ),
                             ),
-                          ),
                     child: Column(
                       children: [
                         Row(
@@ -325,9 +328,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                   ),
                                   Text(
                                     '${stat.invoices} invoice${stat.invoices == 1 ? '' : 's'}',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
+                                    style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
@@ -356,9 +357,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                           ? 'Paid in full'
                                           : '${money.format(balance)} due',
                                       maxLines: 1,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelSmall,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall,
                                     ),
                                   ),
                                 ],

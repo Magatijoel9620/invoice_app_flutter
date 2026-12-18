@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design_tokens.dart';
 import '../../services/app_update_service.dart';
 
 class AboutScreen extends StatefulWidget {
@@ -49,6 +50,7 @@ class _AboutScreenState extends State<AboutScreen> {
 
       final shouldUpdate = await showDialog<bool>(
         context: context,
+      animationStyle: AppMotion.overlayStyle(context),
         builder: (dialogContext) => AlertDialog(
           title: Text('InvoiceEasy ${update.latestVersion} is available'),
           content: SingleChildScrollView(

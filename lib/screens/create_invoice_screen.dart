@@ -551,6 +551,7 @@ class _CreateInvoiceState extends ConsumerState<CreateInvoiceScreen> {
     if (!SubscriptionActionGuard.requireWrite(context, ref)) return;
     final result = await showDialog<Customer>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => _CustomerDialog(),
     );
     if (result == null) return;
@@ -561,6 +562,7 @@ class _CreateInvoiceState extends ConsumerState<CreateInvoiceScreen> {
   Future<void> _addCustomLine() async {
     final result = await showDialog<InvoiceLine>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => const _LineDialog(),
     );
     if (result != null) setState(() => lines.add(result));
@@ -569,6 +571,7 @@ class _CreateInvoiceState extends ConsumerState<CreateInvoiceScreen> {
   Future<void> _editLine(int index, InvoiceLine line) async {
     final result = await showDialog<InvoiceLine>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => _LineDialog(initial: line),
     );
     if (result != null) setState(() => lines[index] = result);
@@ -581,6 +584,7 @@ class _CreateInvoiceState extends ConsumerState<CreateInvoiceScreen> {
     }
     final result = await showModalBottomSheet<ProductItem>(
       context: context,
+      sheetAnimationStyle: AppMotion.overlayStyle(context),
       showDragHandle: true,
       builder: (_) => SafeArea(
         child: ListView(

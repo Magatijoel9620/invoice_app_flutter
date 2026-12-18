@@ -41,12 +41,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         data: (items) {
           final normalized = query.trim().toLowerCase();
           final filtered = items.where((item) {
-            final matchesQuery =
-                normalized.isEmpty ||
+            final matchesQuery = normalized.isEmpty ||
                 item.name.toLowerCase().contains(normalized) ||
                 item.unit.toLowerCase().contains(normalized);
-            final matchesType =
-                selectedType == null || item.type == selectedType;
+            final matchesType = selectedType == null || item.type == selectedType;
             return matchesQuery && matchesType;
           }).toList();
 
@@ -54,9 +52,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             onRefresh: () async => ref.invalidate(productsProvider),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final horizontalPadding = constraints.maxWidth >= 720
-                    ? 28.0
-                    : 18.0;
+                final horizontalPadding = constraints.maxWidth >= 720 ? 28.0 : 18.0;
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(
@@ -95,15 +91,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             Text(
                               'Build your reusable business catalogue.',
                               style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             TextField(
-                              onChanged: (value) =>
-                                  setState(() => query = value),
+                              onChanged: (value) => setState(() => query = value),
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.search),
                                 hintText: 'Search catalogue',
@@ -111,8 +104,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                                     ? null
                                     : IconButton(
                                         tooltip: 'Clear search',
-                                        onPressed: () =>
-                                            setState(() => query = ''),
+                                        onPressed: () => setState(() => query = ''),
                                         icon: const Icon(Icons.close),
                                       ),
                               ),
@@ -155,17 +147,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                                         message: items.isEmpty
                                             ? 'Add products or services once and reuse them when creating invoices.'
                                             : 'Try another search or change the selected category.',
-                                        actionLabel: items.isEmpty
-                                            ? 'Add item'
-                                            : null,
-                                        onAction: items.isEmpty
-                                            ? () => _edit(null)
-                                            : null,
+                                        actionLabel: items.isEmpty ? 'Add item' : null,
+                                        onAction: items.isEmpty ? () => _edit(null) : null,
                                       )
                                     : Column(
-                                        key: ValueKey(
-                                          'catalogue-$normalized-$selectedType',
-                                        ),
+                                        key: ValueKey('catalogue-$normalized-$selectedType'),
                                         children: filtered
                                             .map(
                                               (item) => Padding(
@@ -208,6 +194,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     if (!SubscriptionActionGuard.requireWrite(context, ref)) return;
     final result = await showDialog<ProductItem>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => ProductFormDialog(initial: old),
     );
     if (result != null && mounted && result.name.isNotEmpty) {
@@ -298,9 +285,9 @@ class _ProductCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -341,9 +328,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-        widget.initial == null ? 'Add catalogue item' : 'Edit catalogue item',
-      ),
+      title: Text(widget.initial == null ? 'Add catalogue item' : 'Edit catalogue item'),
       content: SizedBox(
         width: AppSizes.formMaxWidth,
         child: SingleChildScrollView(
@@ -359,9 +344,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: price,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(labelText: 'Price'),
               ),
             ],

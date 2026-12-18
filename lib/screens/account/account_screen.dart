@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_easy/screens/auth/auth_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../app/design_tokens.dart';
+import '../../core/errors/app_error.dart';
 import '../../providers/app_providers.dart';
 import '../../services/cloud_config.dart';
-import '../../core/errors/app_error.dart';
 import '../about/about_screen.dart';
 import '../help_guide_screen.dart';
 import '../subscription_screen.dart';
@@ -117,6 +119,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _signOut() async {
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
         content: const Text(
@@ -144,7 +147,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AuthScreen()),
+        AppMotion.pageRoute(context,builder: (_) => const AuthScreen()),
         (route) => false,
       );
     } catch (e) {
@@ -164,6 +167,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _deleteAccount() async {
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => AlertDialog(
         title: const Text('Delete account?'),
         content: const Text(
@@ -220,194 +224,188 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ),
                 ),
               ),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const CircleAvatar(
-                        radius: 28,
-                        child: Icon(Icons.person_rounded),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        user?.email ?? '',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 20),
-                      TextField(
-                        controller: _name,
-                        decoration: const InputDecoration(
-                          labelText: 'Full name',
-                          prefixIcon: Icon(Icons.badge_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _phone,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone',
-                          prefixIcon: Icon(Icons.phone_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: saving ? null : _save,
-                        child: Text(saving ? 'Saving…' : 'Save profile'),
-                      ),
-                    ],
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const CircleAvatar(
+                    radius: 28,
+                    child: Icon(Icons.person_rounded),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
-                child: Text(
-                  'Device and sync',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              SyncStatusCard(status: sync, onSync: _sync),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
-                child: Text(
-                  'Sign-in and security',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.lock_reset_outlined),
-                      title: const Text('Reset password'),
-                      onTap: () async {
-                        final email = user?.email;
-                        if (email == null || email.isEmpty) return;
-                        try {
-                          await ref
-                              .read(authServiceProvider)
-                              .resetPassword(email);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Password reset instructions will be sent if the account exists.',
-                                ),
-                              ),
-                            );
-                          }
-                        } catch (error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppErrorHandler.message(
-                                    error,
-                                    operation: 'account.password_reset',
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
+                  const SizedBox(height: 14),
+                  Text(
+                    user?.email ?? '',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.logout_rounded),
-                      title: const Text('Sign out'),
-                      onTap: _signOut,
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _name,
+                    decoration: const InputDecoration(
+                      labelText: 'Full name',
+                      prefixIcon: Icon(Icons.badge_outlined),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.delete_forever_outlined,
-                    color: Theme.of(context).colorScheme.error,
                   ),
-                  title: const Text('Delete account'),
-                  subtitle: const Text(
-                    'Permanently delete cloud account and data',
-                  ),
-                  onTap: _deleteAccount,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.info_outline_rounded),
-                  title: const Text('About InvoiceEasy'),
-                  subtitle: const Text('App information, version and updates'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AboutScreen()),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
-                child: Text(
-                  'Billing and help',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.workspace_premium_outlined),
-                      title: const Text('Subscription'),
-                      subtitle: const Text(
-                        'Review plan, access and payment history',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const SubscriptionScreen(),
-                        ),
-                      ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone',
+                      prefixIcon: Icon(Icons.phone_outlined),
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.menu_book_outlined),
-                      title: const Text('Help & Guide'),
-                      subtitle: const Text(
-                        'Search setup and everyday workflows',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => HelpGuideScreen(userId: user?.id),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: saving ? null : _save,
+                    child: Text(saving ? 'Saving…' : 'Save profile'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              Text(
-                'InvoiceEasy 3.0 • Offline-first cloud sync',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+            child: Text(
+              'Device and sync',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          SyncStatusCard(status: sync, onSync: _sync),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+            child: Text(
+              'Sign-in and security',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.lock_reset_outlined),
+                  title: const Text('Reset password'),
+                  onTap: () async {
+                    final email = user?.email;
+                    if (email == null || email.isEmpty) return;
+                    try {
+                      await ref.read(authServiceProvider).resetPassword(email);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Password reset instructions will be sent if the account exists.',
+                            ),
+                          ),
+                        );
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              AppErrorHandler.message(
+                                error,
+                                operation: 'account.password_reset',
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.logout_rounded),
+                  title: const Text('Sign out'),
+                  onTap: _signOut,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: const Text('Delete account'),
+              subtitle: const Text('Permanently delete cloud account and data'),
+              onTap: _deleteAccount,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: const Text('About InvoiceEasy'),
+              subtitle: const Text('App information, version and updates'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(AppMotion.pageRoute(context,builder: (_) => const AboutScreen())),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+            child: Text(
+              'Billing and help',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined),
+                  title: const Text('Subscription'),
+                  subtitle: const Text('Review plan, access and payment history'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    AppMotion.pageRoute(context,
+                      builder: (_) => const SubscriptionScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: const Text('Help & Guide'),
+                  subtitle: const Text('Search setup and everyday workflows'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    AppMotion.pageRoute(context,
+                      builder: (_) => HelpGuideScreen(userId: user?.id),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'InvoiceEasy 3.0 • Offline-first cloud sync',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
-    );
+    ),
+  ),
+);
   }
+
 }

@@ -39,6 +39,37 @@ void main() {
     });
   });
 
+  testWidgets('shared overlay and route motion honour reduced animations', (
+    tester,
+  ) async {
+    late AnimationStyle overlayStyle;
+    late PageRouteBuilder<void> route;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) {
+            overlayStyle = AppMotion.overlayStyle(context);
+            route = AppMotion.pageRoute<void>(
+              context,
+              builder: (_) => const SizedBox.shrink(),
+            );
+            return const Scaffold(body: Text('Motion policy test'));
+          },
+        ),
+      ),
+    );
+
+    expect(overlayStyle.duration, Duration.zero);
+    expect(overlayStyle.reverseDuration, Duration.zero);
+    expect(route.transitionDuration, Duration.zero);
+    expect(route.reverseTransitionDuration, Duration.zero);
+  });
+
   group('InvoiceEasy themes', () {
     test('light and dark themes use Material 3 and matching brightness', () {
       final light = AppTheme.light();
@@ -60,6 +91,13 @@ void main() {
       expect(buttonSize?.height, AppSizes.minTouchTarget);
       expect(theme.cardTheme.margin, EdgeInsets.zero);
       expect(theme.inputDecorationTheme.filled, isTrue);
+      final iconButtonSize = theme.iconButtonTheme.style?.minimumSize?.resolve(
+        const <WidgetState>{},
+      );
+      expect(
+        iconButtonSize,
+        const Size(AppSizes.minTouchTarget, AppSizes.minTouchTarget),
+      );
     });
   });
 }

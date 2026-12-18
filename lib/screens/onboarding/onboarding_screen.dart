@@ -130,7 +130,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Welcome to InvoiceEasy'),
+        titleSpacing: 8,
+        title: LayoutBuilder(
+          builder: (context, constraints) {
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                constraints.maxWidth < 180
+                    ? 'InvoiceEasy'
+                    : 'Welcome to InvoiceEasy',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
+              ),
+            );
+          },
+        ),
         actions: [
           TextButton(
             onPressed: _saving ? null : _finish,
@@ -150,15 +166,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        'STEP ${_index + 1} OF ${_steps.length}',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
+                      Expanded(
+                        child: Text(
+                          'STEP ${_index + 1} OF ${_steps.length}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                          ),
                         ),
                       ),
-                      const Spacer(),
                       Text(
                         '${((_index + 1) / _steps.length * 100).round()}%',
                         style: theme.textTheme.labelLarge?.copyWith(
@@ -169,12 +188,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    child: LinearProgressIndicator(
-                      value: (_index + 1) / _steps.length,
-                      minHeight: 7,
-                      backgroundColor: colors.surfaceContainerHighest,
+                  Semantics(
+                    label: 'Onboarding progress',
+                    value: 'Step ${_index + 1} of ${_steps.length}',
+                    child: ExcludeSemantics(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadii.pill),
+                        child: LinearProgressIndicator(
+                          value: (_index + 1) / _steps.length,
+                          minHeight: 7,
+                          backgroundColor: colors.surfaceContainerHighest,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -201,30 +226,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      OutlinedButton.icon(
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final compact = constraints.maxWidth < 360;
+                      final backButton = OutlinedButton.icon(
                         onPressed: _index == 0 || _saving ? null : _back,
                         icon: const Icon(Icons.arrow_back_rounded),
                         label: const Text('Back'),
-                      ),
-                      const Spacer(),
-                      FilledButton.icon(
+                      );
+                      final nextButton = FilledButton.icon(
                         onPressed: _saving ? null : _next,
                         icon: Icon(
                           _index == _steps.length - 1
                               ? Icons.check_rounded
                               : Icons.arrow_forward_rounded,
                         ),
-                        label: Text(
-                          _saving
-                              ? 'Saving…'
-                              : _index == _steps.length - 1
-                              ? 'Get started'
-                              : 'Next',
+                        label: AnimatedSwitcher(
+                          duration: duration,
+                          child: Text(
+                            _saving
+                                ? 'Saving…'
+                                : _index == _steps.length - 1
+                                ? 'Get started'
+                                : 'Next',
+                            key: ValueKey('onboarding-action-$_saving-$_index'),
+                          ),
                         ),
-                      ),
-                    ],
+                      );
+
+                      if (compact) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(width: double.infinity, child: nextButton),
+                            const SizedBox(height: 8),
+                            SizedBox(width: double.infinity, child: backButton),
+                          ],
+                        );
+                      }
+
+                      return Row(
+                        children: [backButton, const Spacer(), nextButton],
+                      );
+                    },
                   ),
                 ],
               ),
@@ -252,22 +296,31 @@ class _StepContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: colors.primaryContainer,
-              borderRadius: BorderRadius.circular(AppRadii.lg),
+          ExcludeSemantics(
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadii.lg),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                step.icon,
+                size: 36,
+                color: colors.onPrimaryContainer,
+              ),
             ),
-            alignment: Alignment.center,
-            child: Icon(step.icon, size: 36, color: colors.onPrimaryContainer),
           ),
           const SizedBox(height: 24),
-          Text(
-            step.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              height: 1.15,
+          Semantics(
+            header: true,
+            child: Text(
+              step.title,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+              ),
             ),
           ),
           const SizedBox(height: 12),

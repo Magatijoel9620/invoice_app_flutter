@@ -52,9 +52,7 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
             onRefresh: () async => ref.invalidate(customersProvider),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final horizontalPadding = constraints.maxWidth >= 720
-                    ? 28.0
-                    : 18.0;
+                final horizontalPadding = constraints.maxWidth >= 720 ? 28.0 : 18.0;
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(
@@ -95,25 +93,20 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
                             Text(
                               'Customer profiles, balances and invoice history.',
                               style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             TextField(
-                              onChanged: (value) =>
-                                  setState(() => query = value),
+                              onChanged: (value) => setState(() => query = value),
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.search),
-                                hintText:
-                                    'Search name, phone, email or address',
+                                hintText: 'Search name, phone, email or address',
                                 suffixIcon: query.isEmpty
                                     ? null
                                     : IconButton(
                                         tooltip: 'Clear search',
-                                        onPressed: () =>
-                                            setState(() => query = ''),
+                                        onPressed: () => setState(() => query = ''),
                                         icon: const Icon(Icons.close),
                                       ),
                               ),
@@ -158,11 +151,9 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
                                                 ),
                                                 child: _CustomerCard(
                                                   customer: customer,
-                                                  onTap: () =>
-                                                      _openProfile(customer),
+                                                  onTap: () => _openProfile(customer),
                                                   onEdit: () => _edit(customer),
-                                                  onDelete: () =>
-                                                      _delete(customer),
+                                                  onDelete: () => _delete(customer),
                                                 ),
                                               ),
                                             )
@@ -187,28 +178,9 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
   void _openProfile(Customer customer) {
     Navigator.push(
       context,
-      PageRouteBuilder<void>(
-        transitionDuration: MediaQuery.of(context).disableAnimations
-            ? Duration.zero
-            : AppMotion.navigation,
-        pageBuilder: (_, animation, secondaryAnimation) =>
-            CustomerProfileScreen(customer: customer),
-        transitionsBuilder: (_, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: AppMotion.enterCurve,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.025, 0),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
+      AppMotion.pageRoute<void>(
+        context,
+        builder: (_) => CustomerProfileScreen(customer: customer),
       ),
     );
   }
@@ -217,6 +189,7 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
     if (!SubscriptionActionGuard.requireWrite(context, ref)) return;
     final result = await showDialog<Customer>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => CustomerFormDialog(initial: old),
     );
     if (result != null && mounted) {
@@ -228,6 +201,7 @@ class _CustomersState extends ConsumerState<CustomersScreen> {
     if (!SubscriptionActionGuard.requireWrite(context, ref)) return;
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => AlertDialog(
         icon: const Icon(Icons.person_remove_outlined),
         title: const Text('Delete customer?'),

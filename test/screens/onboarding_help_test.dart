@@ -45,10 +45,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: OnboardingGate(
           userId: 'first-run-user',
-          child: const Scaffold(body: Text('App home')),
+          child: Scaffold(body: Text('App home')),
         ),
       ),
     );
@@ -69,10 +69,10 @@ void main() {
     await OnboardingService().markCompleted('returning-user');
 
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: OnboardingGate(
           userId: 'returning-user',
-          child: const Scaffold(body: Text('App home')),
+          child: Scaffold(body: Text('App home')),
         ),
       ),
     );
@@ -127,6 +127,58 @@ void main() {
 
     expect(find.text('Help & Guide'), findsOneWidget);
     expect(await OnboardingService().isCompleted('replay-user'), isTrue);
+  });
+
+  testWidgets(
+    'onboarding remains usable with enlarged text and reduced motion',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(280, 640);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var finished = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.35),
+              disableAnimations: true,
+              viewInsets: const EdgeInsets.only(bottom: 240),
+            ),
+            child: child!,
+          ),
+          home: OnboardingScreen(
+            userId: 'large-text-user',
+            onFinished: () => finished = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel('Onboarding progress'), findsOneWidget);
+      expect(find.text('Your business, clearly presented'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(finished, isTrue);
+    },
+  );
+
+  testWidgets('help search exposes a label and announces result count', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: HelpGuideScreen(userId: 'semantic-help-user')),
+    );
+
+    expect(find.text('Search help topics'), findsOneWidget);
+    expect(find.bySemanticsLabel('9 help topics found.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'VAT');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('1 help topic found.'), findsOneWidget);
   });
 
   testWidgets('help topics can be searched and show a no-results state', (

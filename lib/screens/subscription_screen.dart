@@ -45,8 +45,7 @@ class SubscriptionScreen extends ConsumerWidget {
                       '${subscription.isLoading}:${subscription.hasError}',
                     ),
                     subscription: subscription.valueOrNull,
-                    isLoading:
-                        subscription.isLoading &&
+                    isLoading: subscription.isLoading &&
                         subscription.valueOrNull == null,
                     hasError: subscription.hasError,
                   ),
@@ -62,9 +61,9 @@ class SubscriptionScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xl),
                 Text(
                   'Choose your plan',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -76,50 +75,50 @@ class SubscriptionScreen extends ConsumerWidget {
                       ? Duration.zero
                       : AppMotion.quick,
                   child: plans.when(
-                    loading: () => const Padding(
-                      padding: EdgeInsets.all(30),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                    error: (error, _) => _ErrorCard(
-                      message:
-                          'Unable to load plans. Check your internet connection and try again.',
-                      onRetry: () => ref.invalidate(subscriptionPlansProvider),
-                    ),
-                    data: (items) => LayoutBuilder(
-                      builder: (context, constraints) {
-                        final paid = items
-                            .where((p) => p.isActive && !p.isTrial)
-                            .toList();
-                        if (paid.isEmpty) {
-                          return const EmptyState(
-                            icon: Icons.event_busy_outlined,
-                            title: 'No plans available',
-                            message:
-                                'Subscription plans are temporarily unavailable. Your current access status is shown above.',
-                          );
-                        }
-                        final columns = constraints.maxWidth >= 760 ? 2 : 1;
-                        final cardWidth = columns == 2
-                            ? (constraints.maxWidth - AppSpacing.md) / 2
-                            : constraints.maxWidth;
-                        return Wrap(
-                          spacing: AppSpacing.md,
-                          runSpacing: AppSpacing.md,
-                          children: paid
-                              .map(
-                                (plan) => SizedBox(
-                                  width: cardWidth,
-                                  child: _PlanCard(
-                                    plan: plan,
-                                    onSubscribe: () =>
-                                        _choosePayment(context, ref, plan),
-                                  ),
-                                ),
-                              )
-                              .toList(),
+                  loading: () => const Padding(
+                    padding: EdgeInsets.all(30),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, _) => _ErrorCard(
+                    message:
+                        'Unable to load plans. Check your internet connection and try again.',
+                    onRetry: () => ref.invalidate(subscriptionPlansProvider),
+                  ),
+                  data: (items) => LayoutBuilder(
+                    builder: (context, constraints) {
+                      final paid = items
+                          .where((p) => p.isActive && !p.isTrial)
+                          .toList();
+                      if (paid.isEmpty) {
+                        return const EmptyState(
+                          icon: Icons.event_busy_outlined,
+                          title: 'No plans available',
+                          message:
+                              'Subscription plans are temporarily unavailable. Your current access status is shown above.',
                         );
-                      },
-                    ),
+                      }
+                      final columns = constraints.maxWidth >= 760 ? 2 : 1;
+                      final cardWidth = columns == 2
+                          ? (constraints.maxWidth - AppSpacing.md) / 2
+                          : constraints.maxWidth;
+                      return Wrap(
+                        spacing: AppSpacing.md,
+                        runSpacing: AppSpacing.md,
+                        children: paid
+                            .map(
+                              (plan) => SizedBox(
+                                width: cardWidth,
+                                child: _PlanCard(
+                                  plan: plan,
+                                  onSubscribe: () =>
+                                      _choosePayment(context, ref, plan),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -151,13 +150,10 @@ class SubscriptionScreen extends ConsumerWidget {
                       key: const ValueKey('transactions-error'),
                       message:
                           'Unable to load payment history. Please try again.',
-                      onRetry: () =>
-                          ref.invalidate(paymentTransactionsProvider),
+                      onRetry: () => ref.invalidate(paymentTransactionsProvider),
                     ),
                     data: (items) => items.isEmpty
-                        ? const SizedBox.shrink(
-                            key: ValueKey('transactions-empty'),
-                          )
+                        ? const SizedBox.shrink(key: ValueKey('transactions-empty'))
                         : _PaymentHistoryCard(
                             key: const ValueKey('transactions-loaded'),
                             transactions: items.take(8).toList(),
@@ -179,6 +175,7 @@ class SubscriptionScreen extends ConsumerWidget {
   ) async {
     final method = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: AppMotion.overlayStyle(context),
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -280,6 +277,7 @@ class SubscriptionScreen extends ConsumerWidget {
       ref.invalidate(paymentTransactionsProvider);
       await showDialog<void>(
         context: context,
+      animationStyle: AppMotion.overlayStyle(context),
         builder: (dialogContext) => AlertDialog(
           title: const Text('Payment submitted'),
           content: const Text(
@@ -317,6 +315,7 @@ class SubscriptionScreen extends ConsumerWidget {
     try {
       return await showDialog<String>(
         context: context,
+      animationStyle: AppMotion.overlayStyle(context),
         builder: (dialogContext) => AlertDialog(
           title: const Text('Manual M-Pesa'),
           content: Column(
@@ -367,6 +366,7 @@ class SubscriptionScreen extends ConsumerWidget {
     final url = response['checkout_url']?.toString();
     await showDialog<void>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Payment started'),
         content: Text(
@@ -425,10 +425,10 @@ class _AccessCard extends StatelessWidget {
           };
     final days = sub?.daysRemaining;
     final tone = switch (sub?.status) {
-      SubscriptionStatus.trialing ||
-      SubscriptionStatus.active => Theme.of(context).colorScheme.primary,
-      SubscriptionStatus.expired ||
-      SubscriptionStatus.pastDue => Theme.of(context).colorScheme.error,
+      SubscriptionStatus.trialing || SubscriptionStatus.active =>
+        Theme.of(context).colorScheme.primary,
+      SubscriptionStatus.expired || SubscriptionStatus.pastDue =>
+        Theme.of(context).colorScheme.error,
       _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     final colorScheme = Theme.of(context).colorScheme;
@@ -493,11 +493,10 @@ class _AccessCard extends StatelessWidget {
                               : sub == null && (isLoading || hasError)
                               ? 'Verification pending'
                               : 'Access restricted',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: tone,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: tone,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -536,9 +535,7 @@ class _PlanCard extends StatelessWidget {
           children: [
             Text(
               plan.name,
-              style: textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-              ),
+              style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
             ),
             if ((plan.description ?? '').isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -674,19 +671,15 @@ class _PaymentHistoryCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             ...transactions.map((tx) {
               final statusColor = switch (tx.status) {
-                PaymentTransactionStatus.completed => Theme.of(
-                  context,
-                ).colorScheme.primary,
-                PaymentTransactionStatus.failed => Theme.of(
-                  context,
-                ).colorScheme.error,
-                PaymentTransactionStatus.pending => Theme.of(
-                  context,
-                ).colorScheme.tertiary,
+                PaymentTransactionStatus.completed =>
+                  Theme.of(context).colorScheme.primary,
+                PaymentTransactionStatus.failed =>
+                  Theme.of(context).colorScheme.error,
+                PaymentTransactionStatus.pending =>
+                  Theme.of(context).colorScheme.tertiary,
                 PaymentTransactionStatus.cancelled ||
-                PaymentTransactionStatus.refunded => Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant,
+                PaymentTransactionStatus.refunded =>
+                  Theme.of(context).colorScheme.onSurfaceVariant,
               };
               final statusLabel = switch (tx.status) {
                 PaymentTransactionStatus.pending => 'Pending',
@@ -695,9 +688,9 @@ class _PaymentHistoryCard extends StatelessWidget {
                 PaymentTransactionStatus.cancelled => 'Cancelled',
                 PaymentTransactionStatus.refunded => 'Refunded',
               };
-              final date = MaterialLocalizations.of(
-                context,
-              ).formatMediumDate(tx.createdAt.toLocal());
+              final date = MaterialLocalizations.of(context).formatMediumDate(
+                tx.createdAt.toLocal(),
+              );
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Row(
@@ -707,9 +700,7 @@ class _PaymentHistoryCard extends StatelessWidget {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(AppRadii.sm),
                       ),
                       alignment: Alignment.center,
@@ -744,9 +735,9 @@ class _PaymentHistoryCard extends StatelessWidget {
                               Text(
                                 date,
                                 style: textTheme.bodySmall?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                               ),
                               Container(
@@ -799,9 +790,9 @@ class _ErrorCard extends StatelessWidget {
         children: [
           Text(
             'Unable to load information',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(message),

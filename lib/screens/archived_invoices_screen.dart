@@ -94,13 +94,10 @@ class _ArchivedInvoicesScreenState
                           normalizedQuery.isEmpty
                               ? '${archived.length} archived invoice${archived.length == 1 ? '' : 's'}'
                               : '${visible.length} of ${archived.length} archived invoices',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -110,8 +107,10 @@ class _ArchivedInvoicesScreenState
                       duration: MediaQuery.of(context).disableAnimations
                           ? Duration.zero
                           : AppMotion.quick,
-                      transitionBuilder: (child, animation) =>
-                          FadeTransition(opacity: animation, child: child),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: child,
+                      ),
                       child: visible.isEmpty
                           ? EmptyState(
                               key: ValueKey('no-match:$_query'),
@@ -136,7 +135,7 @@ class _ArchivedInvoicesScreenState
                                     ),
                                     onTap: () => Navigator.push(
                                       context,
-                                      MaterialPageRoute(
+                                      AppMotion.pageRoute(context,
                                         builder: (_) => InvoiceDetailsScreen(
                                           invoiceId: invoice.id,
                                         ),
@@ -147,9 +146,9 @@ class _ArchivedInvoicesScreenState
                                       child: Row(
                                         children: [
                                           CircleAvatar(
-                                            backgroundColor: Theme.of(
-                                              context,
-                                            ).colorScheme.secondaryContainer,
+                                            backgroundColor: Theme.of(context)
+                                                .colorScheme
+                                                .secondaryContainer,
                                             child: Icon(
                                               Icons.archive_outlined,
                                               color: Theme.of(context)
@@ -202,16 +201,11 @@ class _ArchivedInvoicesScreenState
                                               width: 40,
                                               height: 40,
                                               child: Padding(
-                                                padding: const EdgeInsets.all(
-                                                  10,
-                                                ),
-                                                child:
-                                                    MediaQuery.of(
-                                                      context,
-                                                    ).disableAnimations
+                                                padding: const EdgeInsets.all(10),
+                                                child: MediaQuery.of(context)
+                                                        .disableAnimations
                                                     ? const Icon(
-                                                        Icons
-                                                            .hourglass_top_rounded,
+                                                        Icons.hourglass_top_rounded,
                                                       )
                                                     : const CircularProgressIndicator(
                                                         strokeWidth: 2,
@@ -281,6 +275,7 @@ class _ArchivedInvoicesScreenState
     if (value != 'delete') return;
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete permanently?'),
         content: const Text('This cannot be undone.'),
@@ -317,18 +312,15 @@ class _ArchivedInvoicesScreenState
     try {
       await operation();
       if (!mounted || !context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(successMessage)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(successMessage)),
+      );
     } catch (error) {
       if (!mounted || !context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppErrorHandler.message(
-              error,
-              operation: 'invoices.archive_action',
-            ),
+            AppErrorHandler.message(error, operation: 'invoices.archive_action'),
           ),
         ),
       );

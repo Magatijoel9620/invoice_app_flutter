@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/design_tokens.dart';
 import '../../domain/models/subscription_models.dart';
 import '../../screens/subscription_screen.dart';
 import '../providers/subscription_providers.dart';
@@ -83,7 +84,7 @@ class SubscriptionBanner extends ConsumerWidget {
                   child: TextButton(
                     onPressed: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(
+                        AppMotion.pageRoute(context,
                           builder: (_) => const SubscriptionScreen(),
                         ),
                       );
@@ -115,7 +116,7 @@ class SubscriptionBanner extends ConsumerWidget {
               TextButton(
                 onPressed: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(
+                    AppMotion.pageRoute(context,
                       builder: (_) => const SubscriptionScreen(),
                     ),
                   );

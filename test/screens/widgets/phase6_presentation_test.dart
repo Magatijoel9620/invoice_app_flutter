@@ -60,7 +60,10 @@ void main() {
       expect(find.text('INV-2001'), findsOneWidget);
       expect(find.text('INV-2002'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'Baraka');
+      await tester.enterText(
+        find.byType(TextField),
+        'Baraka',
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('INV-2001'), findsNothing);
@@ -78,13 +81,13 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
             body: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(16),
               child: ReportTrendChart(
-                values: const [0, 125000, 840000, 42000, 1650000, 780000],
-                labels: const ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                values: [0, 125000, 840000, 42000, 1650000, 780000],
+                labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
               ),
             ),
           ),
@@ -96,37 +99,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'sync card reflects pending work and invokes the supplied action',
-      (tester) async {
-        final status = SyncStatus()
-          ..state = SyncState.error
-          ..pending = 4
-          ..failed = 2
-          ..lastSyncedAt = DateTime.utc(2026, 12, 17, 8, 30);
-        var syncPressed = false;
+    testWidgets('sync card reflects pending work and invokes the supplied action', (
+      tester,
+    ) async {
+      final status = SyncStatus()
+        ..state = SyncState.error
+        ..pending = 4
+        ..failed = 2
+        ..lastSyncedAt = DateTime.utc(2026, 12, 17, 8, 30);
+      var syncPressed = false;
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SyncStatusCard(
-                status: status,
-                onSync: () => syncPressed = true,
-              ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SyncStatusCard(
+              status: status,
+              onSync: () => syncPressed = true,
             ),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.text('Sync needs attention'), findsOneWidget);
-        expect(find.textContaining('4 changes pending'), findsOneWidget);
-        expect(find.textContaining('2 need attention'), findsOneWidget);
-        expect(find.textContaining('Last synced'), findsOneWidget);
+      expect(find.text('Sync needs attention'), findsOneWidget);
+      expect(find.textContaining('4 changes pending'), findsOneWidget);
+      expect(find.textContaining('2 need attention'), findsOneWidget);
+      expect(find.textContaining('Last synced'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('Sync now'));
-        expect(syncPressed, isTrue);
-      },
-    );
+      await tester.tap(find.byTooltip('Sync now'));
+      expect(syncPressed, isTrue);
+    });
 
     testWidgets('syncing state disables repeat action', (tester) async {
       final status = SyncStatus()
@@ -219,15 +221,13 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            currentSubscriptionProvider.overrideWith(
-              (ref) async => subscription,
-            ),
+            currentSubscriptionProvider.overrideWith((ref) async => subscription),
             subscriptionPlansProvider.overrideWith((ref) async => [plan]),
             paymentTransactionsProvider.overrideWith(
               (ref) async => [transaction],
             ),
           ],
-          child: MaterialApp(home: const SubscriptionScreen()),
+          child: const MaterialApp(home: SubscriptionScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -243,6 +243,7 @@ void main() {
     });
   });
 }
+
 
 class _FakeInvoicesNotifier extends InvoicesNotifier {
   _FakeInvoicesNotifier(this.invoices);

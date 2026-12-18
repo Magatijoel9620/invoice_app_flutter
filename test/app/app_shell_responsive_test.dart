@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:invoice_easy/app/app_shell.dart';
+import 'package:invoice_easy/app/theme.dart';
 import 'package:invoice_easy/screens/customers_screen.dart';
 import 'package:invoice_easy/screens/invoice_list_screen.dart';
 import 'package:invoice_easy/providers/app_providers.dart';
@@ -27,7 +28,15 @@ void main() {
     await LocalStore.initialize();
   });
 
-  Future<void> pumpShell(WidgetTester tester, {required Size size}) async {
+  Future<void> pumpShell(
+    WidgetTester tester, {
+    required Size size,
+    double textScale = 1,
+    bool disableAnimations = false,
+    double keyboardInset = 0,
+    EdgeInsets systemPadding = EdgeInsets.zero,
+    Brightness brightness = Brightness.light,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.resetPhysicalSize);
@@ -43,7 +52,21 @@ void main() {
       ProviderScope(
         overrides: [connectivityProvider.overrideWith((ref) => connectivity)],
         child: MaterialApp(
-          theme: ThemeData(useMaterial3: true),
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: brightness == Brightness.dark
+              ? ThemeMode.dark
+              : ThemeMode.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: disableAnimations,
+              padding: systemPadding,
+              viewPadding: systemPadding,
+              viewInsets: EdgeInsets.only(bottom: keyboardInset),
+            ),
+            child: child!,
+          ),
           home: AppShell(onThemeModeChanged: (_) {}),
         ),
       ),
@@ -222,6 +245,91 @@ void main() {
       expect(find.byType(DraggableScrollableSheet), findsOneWidget);
       expect(find.text('Reports'), findsOneWidget);
       expect(find.text('Account'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'global shell survives compact, landscape and enlarged-text conditions',
+      (tester) async {
+        final scenarios = [
+          (
+            size: const Size(320, 568),
+            scale: 1.0,
+            reduceMotion: true,
+            keyboardInset: 0.0,
+            safePadding: const EdgeInsets.fromLTRB(0, 24, 0, 12),
+            brightness: Brightness.light,
+          ),
+          (
+            size: const Size(320, 640),
+            scale: 1.25,
+            reduceMotion: true,
+            keyboardInset: 220.0,
+            safePadding: const EdgeInsets.fromLTRB(0, 26, 0, 16),
+            brightness: Brightness.light,
+          ),
+          (
+            size: const Size(390, 844),
+            scale: 1.0,
+            reduceMotion: false,
+            keyboardInset: 0.0,
+            safePadding: EdgeInsets.zero,
+            brightness: Brightness.light,
+          ),
+          (
+            size: const Size(844, 390),
+            scale: 1.15,
+            reduceMotion: true,
+            keyboardInset: 0.0,
+            safePadding: EdgeInsets.zero,
+            brightness: Brightness.dark,
+          ),
+          (
+            size: const Size(720, 960),
+            scale: 1.3,
+            reduceMotion: false,
+            keyboardInset: 0.0,
+            safePadding: EdgeInsets.zero,
+            brightness: Brightness.light,
+          ),
+        ];
+
+        for (final scenario in scenarios) {
+          await pumpShell(
+            tester,
+            size: scenario.size,
+            textScale: scenario.scale,
+            disableAnimations: scenario.reduceMotion,
+            keyboardInset: scenario.keyboardInset,
+            systemPadding: scenario.safePadding,
+            brightness: scenario.brightness,
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason:
+                'Shell should remain stable at ${scenario.size}, text scale ${scenario.scale}, reduced motion ${scenario.reduceMotion}.',
+          );
+        }
+      },
+    );
+
+    testWidgets('reduced motion keeps secondary navigation immediately usable', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        size: const Size(360, 740),
+        disableAnimations: true,
+      );
+
+      await tester.tap(find.byTooltip('More destinations'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reports'), findsOneWidget);
+
+      await tester.tap(find.text('Reports'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reports & analytics'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

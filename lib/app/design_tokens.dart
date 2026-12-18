@@ -1,4 +1,4 @@
-import 'package:flutter/animation.dart';
+import 'package:flutter/material.dart';
 
 /// Shared presentation tokens for InvoiceEasy.
 ///
@@ -42,4 +42,62 @@ abstract final class AppMotion {
   static const Duration overlay = Duration(milliseconds: 240);
   static const Curve standardCurve = Curves.easeInOut;
   static const Curve enterCurve = Curves.easeOutCubic;
+
+  /// Resolves a motion duration against the platform's reduced-animation
+  /// preference. Business actions never wait for these presentation timings.
+  static Duration durationFor(BuildContext context, Duration duration) {
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return reduceMotion ? Duration.zero : duration;
+  }
+
+  /// Shared timing and easing for dialogs and modal sheets.
+  static AnimationStyle overlayStyle(
+    BuildContext context, {
+    Duration? duration,
+    Duration? reverseDuration,
+  }) {
+    return AnimationStyle(
+      duration: durationFor(context, duration ?? overlay),
+      reverseDuration: durationFor(context, reverseDuration ?? standard),
+      curve: enterCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
+
+  /// Shared subtle route transition for in-app destinations.
+  ///
+  /// The transition becomes immediate when the user requests reduced motion.
+  static PageRouteBuilder<T> pageRoute<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    RouteSettings? settings,
+  }) {
+    final routeDuration = durationFor(context, navigation);
+    final reverseDuration = durationFor(context, standard);
+
+    return PageRouteBuilder<T>(
+      settings: settings,
+      transitionDuration: routeDuration,
+      reverseTransitionDuration: reverseDuration,
+      pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: enterCurve,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.018, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 }
+

@@ -91,6 +91,7 @@ class _InvoiceListState extends ConsumerState<InvoiceListScreen> {
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(
+                          tooltip: 'Clear search',
                           onPressed: () {
                             search.clear();
                             setState(() => query = '');
@@ -231,29 +232,9 @@ class _InvoiceListState extends ConsumerState<InvoiceListScreen> {
           padding: const EdgeInsets.all(14),
           onTap: () => Navigator.push(
             context,
-            PageRouteBuilder<void>(
-              transitionDuration: MediaQuery.of(context).disableAnimations
-                  ? Duration.zero
-                  : AppMotion.overlay,
-              pageBuilder: (_, animation, secondaryAnimation) =>
-                  InvoiceDetailsScreen(invoiceId: invoice.id),
-              transitionsBuilder: (_, animation, secondaryAnimation, child) =>
-                  FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position:
-                          Tween<Offset>(
-                            begin: const Offset(.02, 0),
-                            end: Offset.zero,
-                          ).animate(
-                            CurvedAnimation(
-                              parent: animation,
-                              curve: AppMotion.enterCurve,
-                            ),
-                          ),
-                      child: child,
-                    ),
-                  ),
+            AppMotion.pageRoute<void>(
+              context,
+              builder: (_) => InvoiceDetailsScreen(invoiceId: invoice.id),
             ),
           ),
           child: compact
