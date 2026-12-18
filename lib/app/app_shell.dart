@@ -326,19 +326,24 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               for (final item in _secondaryDestinations)
-                ListTile(
-                  key: ValueKey('more-${item.label}'),
-                  leading: Icon(item.icon),
-                  title: Text(item.label),
-                  subtitle: Text(
-                    item.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                Semantics(
+                  button: true,
+                  label: '${item.label}. ${item.description}',
+                  child: ListTile(
+                    key: ValueKey('more-${item.label}'),
+                    minTileHeight: 52,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    leading: Icon(item.icon),
+                    title: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    dense: true,
+                    visualDensity: const VisualDensity(vertical: -2),
+                    onTap: () => Navigator.of(sheetContext).pop(item),
                   ),
-                  dense: true,
-                  minVerticalPadding: 6,
-                  visualDensity: const VisualDensity(vertical: -1),
-                  onTap: () => Navigator.of(sheetContext).pop(item),
                 ),
             ],
           ),

@@ -11,6 +11,7 @@ import 'core/providers/subscription_providers.dart';
 import 'providers/theme_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/business_setup_screen.dart';
+import 'screens/onboarding/onboarding_gate.dart';
 import 'services/auth_service.dart';
 import 'core/errors/app_error.dart';
 import 'services/cloud_config.dart';
@@ -348,6 +349,17 @@ class _AuthenticatedHomeState extends ConsumerState<_AuthenticatedHome> {
     });
   }
 
+  Widget _buildReadyAppShell() {
+    final userId = AuthService().currentUser?.id;
+    final shell = AppShell(onThemeModeChanged: widget.onThemeModeChanged);
+
+    // The onboarding preference is account-scoped. Local/anonymous mode has
+    // no authenticated user identity, so it enters the app without creating
+    // an anonymous completion record.
+    if (userId == null || userId.trim().isEmpty) return shell;
+    return OnboardingGate(userId: userId, child: shell);
+  }
+
   @override
   Widget build(BuildContext context) {
     /*
@@ -369,7 +381,7 @@ class _AuthenticatedHomeState extends ConsumerState<_AuthenticatedHome> {
      * never evaluate the business gate again.
      */
     if (_setupCompleted) {
-      return AppShell(onThemeModeChanged: widget.onThemeModeChanged);
+      return _buildReadyAppShell();
     }
 
     final business = ref.watch(businessProvider);
@@ -420,7 +432,7 @@ class _AuthenticatedHomeState extends ConsumerState<_AuthenticatedHome> {
          * go directly into the application.
          */
         if (configured) {
-          return AppShell(onThemeModeChanged: widget.onThemeModeChanged);
+          return _buildReadyAppShell();
         }
 
         /*

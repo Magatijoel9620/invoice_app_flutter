@@ -1,11 +1,11 @@
 import 'dart:typed_data';
-import '../core/guards/subscription_action_guard.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/guards/subscription_action_guard.dart';
 import '../core/formatters.dart';
 import '../core/invoice_status.dart';
 import '../models/business_profile.dart';
@@ -127,18 +127,52 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
             Column(
               children: [
                 for (final line in invoice.lines)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      line.description,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      '${line.quantity} × ${money.format(line.unitPrice)}${line.taxable ? ' • Taxable' : ''}',
-                    ),
-                    trailing: Text(
-                      money.format(line.total),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compact = constraints.maxWidth < 360;
+                        final description = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              line.description,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${line.quantity} × ${money.format(line.unitPrice)}${line.taxable ? ' • Taxable' : ''}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        );
+                        final amount = Text(
+                          money.format(line.total),
+                          maxLines: 2,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        );
+                        return compact
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  description,
+                                  const SizedBox(height: 6),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: amount,
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(child: description),
+                                  const SizedBox(width: 8),
+                                  Flexible(child: amount),
+                                ],
+                              );
+                      },
                     ),
                   ),
               ],
@@ -196,26 +230,33 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: busy ? null : () => _preview(invoice, b),
-                  icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('PDF preview'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => ShareService.shareInvoice(invoice, b),
-                  icon: const Icon(Icons.share_outlined),
-                  label: const Text('Share'),
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final preview = OutlinedButton.icon(
+                onPressed: busy ? null : () => _preview(invoice, b),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const Text('PDF preview'),
+              );
+              final share = FilledButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => ShareService.shareInvoice(invoice, b),
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('Share'),
+              );
+              return constraints.maxWidth < 380
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [preview, const SizedBox(height: 8), share],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: preview),
+                        const SizedBox(width: 10),
+                        Expanded(child: share),
+                      ],
+                    );
+            },
           ),
         ],
       ),
@@ -259,12 +300,16 @@ class _InvoiceDetailsState extends ConsumerState<InvoiceDetailsScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          Text(
-            money.format(total),
-            style: TextStyle(
-              color: colors.onPrimary,
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              money.format(total),
+              style: TextStyle(
+                color: colors.onPrimary,
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
           Text(

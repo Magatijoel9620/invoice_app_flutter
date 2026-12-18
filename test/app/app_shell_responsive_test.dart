@@ -192,6 +192,7 @@ void main() {
 
       await tester.tap(find.text('Reports'));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(find.text('Reports & analytics'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
@@ -208,6 +209,19 @@ void main() {
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         1,
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('More sheet fits compact phone height without overflow', (
+      tester,
+    ) async {
+      await pumpShell(tester, size: const Size(320, 640));
+      await tester.tap(find.byTooltip('More destinations'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+      expect(find.text('Reports'), findsOneWidget);
+      expect(find.text('Account'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
