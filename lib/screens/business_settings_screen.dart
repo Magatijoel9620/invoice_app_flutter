@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/design_tokens.dart';
 import '../models/business_profile.dart';
 import '../providers/app_providers.dart';
+import '../services/auth_service.dart';
+import 'help_guide_screen.dart';
 import 'widgets/app_card.dart';
 
 class BusinessSettingsScreen extends ConsumerStatefulWidget {
@@ -111,13 +114,28 @@ class _SettingsState extends ConsumerState<BusinessSettingsScreen> {
         title: const Text('Business settings'),
         actions: [
           IconButton(
+            tooltip: 'Help & Guide',
+            onPressed: () => Navigator.of(context).push(
+              AppMotion.pageRoute(context,
+                builder: (_) => HelpGuideScreen(
+                  userId: AuthService().currentUser?.id,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          IconButton(
             tooltip: 'Save settings',
             onPressed: _save,
             icon: const Icon(Icons.save_rounded),
           ),
         ],
       ),
-      body: ListView(
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSizes.formMaxWidth),
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 40),
         children: [
           Text(
@@ -267,15 +285,23 @@ class _SettingsState extends ConsumerState<BusinessSettingsScreen> {
                   value: vat,
                   onChanged: (value) => setState(() => vat = value),
                 ),
-                if (vat)
-                  Slider(
-                    value: rate,
-                    min: 0,
-                    max: 30,
-                    divisions: 30,
-                    label: '${rate.toStringAsFixed(0)}%',
-                    onChanged: (value) => setState(() => rate = value),
-                  ),
+                AnimatedSize(
+                  duration: MediaQuery.of(context).disableAnimations
+                      ? Duration.zero
+                      : AppMotion.standard,
+                  curve: AppMotion.standardCurve,
+                  alignment: Alignment.topCenter,
+                  child: vat
+                      ? Slider(
+                          value: rate,
+                          min: 0,
+                          max: 30,
+                          divisions: 30,
+                          label: '${rate.toStringAsFixed(0)}%',
+                          onChanged: (value) => setState(() => rate = value),
+                        )
+                      : const SizedBox(width: double.infinity, height: 0),
+                ),
               ],
             ),
           ),
@@ -343,13 +369,31 @@ class _SettingsState extends ConsumerState<BusinessSettingsScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('Help & Guide'),
+              subtitle: const Text('Search setup and everyday workflows'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                AppMotion.pageRoute(context,
+                  builder: (_) => HelpGuideScreen(
+                    userId: AuthService().currentUser?.id,
+                  ),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: _save,
             icon: const Icon(Icons.check),
             label: const Text('Save settings'),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

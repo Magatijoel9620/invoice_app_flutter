@@ -1,20 +1,21 @@
 import 'dart:math' as math;
 
-import '../models/business_profile.dart';
-import '../services/report_export_service.dart';
-
 import 'package:flutter/material.dart';
-import '../core/errors/app_error.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/design_tokens.dart';
+import '../core/errors/app_error.dart';
 import '../core/formatters.dart';
 import '../core/invoice_status.dart';
+import '../models/business_profile.dart';
 import '../models/customer.dart';
 import '../models/invoice.dart';
 import '../providers/app_providers.dart';
+import '../services/report_export_service.dart';
 import 'customer_profile_screen.dart';
 import 'widgets/app_card.dart';
 import 'widgets/empty_state.dart';
+import 'widgets/report_trend_chart.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -25,6 +26,7 @@ class ReportsScreen extends ConsumerStatefulWidget {
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   DateTimeRange? range;
+  bool _isExporting = false;
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +36,28 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       appBar: AppBar(
         title: const Text('Reports & analytics'),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Export report',
-            onSelected: (value) => _export(context, ref, value),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'pdf', child: Text('Share PDF')),
-              PopupMenuItem(value: 'csv', child: Text('Share CSV')),
-            ],
-          ),
+          if (_isExporting)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: MediaQuery.of(context).disableAnimations
+                    ? const Icon(Icons.hourglass_top_rounded)
+                    : const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+              ),
+            )
+          else
+            PopupMenuButton<String>(
+              tooltip: 'Export report',
+              onSelected: (value) => _export(context, ref, value),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'pdf', child: Text('Share PDF')),
+                PopupMenuItem(value: 'csv', child: Text('Share CSV')),
+              ],
+            ),
         ],
       ),
       body: RefreshIndicator(
@@ -53,11 +69,28 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         child: invoices.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => _error(context, ref, e),
-          data: (all) => _report(
-            context,
-            _filtered(all),
-            customers.valueOrNull ?? [],
-            range,
+          data: (all) => AnimatedSwitcher(
+            duration: MediaQuery.of(context).disableAnimations
+                ? Duration.zero
+                : AppMotion.standard,
+            switchInCurve: AppMotion.enterCurve,
+            switchOutCurve: AppMotion.standardCurve,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: child,
+            ),
+            child: KeyedSubtree(
+              key: ValueKey<String>(
+                '${range?.start.millisecondsSinceEpoch ?? 'all'}:'
+                '${range?.end.millisecondsSinceEpoch ?? 'all'}',
+              ),
+              child: _report(
+                context,
+                _filtered(all),
+                customers.valueOrNull ?? [],
+                range,
+              ),
+            ),
           ),
         ),
       ),
@@ -119,204 +152,241 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final ranked = customerStats.values.toList()
       ..sort((a, b) => b.invoiced.compareTo(a.invoiced));
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
-      children: [
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.date_range_outlined),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  range == null
-                      ? 'All invoice dates'
-                      : '${shortDate.format(range!.start)} – ${shortDate.format(range!.end)}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              TextButton(
-                onPressed: () => _pickRange(context),
-                child: Text(range == null ? 'Filter' : 'Change'),
-              ),
-              if (range != null)
-                IconButton(
-                  tooltip: 'Clear date filter',
-                  onPressed: () => setState(() => range = null),
-                  icon: const Icon(Icons.clear),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          selectedRange == null ? 'This month' : 'Selected period',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
-        ),
-        Text(
-          selectedRange == null
-              ? _monthName(now)
-              : '${shortDate.format(selectedRange.start)} – ${shortDate.format(selectedRange.end)}',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 1.55,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
           children: [
-            _metric(
-              context,
-              'Invoiced',
-              compactMoney(invoiced),
-              Icons.receipt_long_outlined,
-            ),
-            _metric(
-              context,
-              'Collected',
-              compactMoney(collected),
-              Icons.payments_outlined,
-            ),
-            _metric(
-              context,
-              'Outstanding',
-              compactMoney(outstanding),
-              Icons.account_balance_wallet_outlined,
-            ),
-            _metric(
-              context,
-              'Overdue',
-              '${overdue.length}',
-              Icons.warning_amber_rounded,
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        _collectionCard(context, collection, collected, invoiced),
-        const SizedBox(height: 14),
-        _trend(context, active),
-        const SizedBox(height: 14),
-        _health(context, active.length, paid, overdue.length, drafts),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Customer performance',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(Icons.date_range_outlined),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.of(context).disableAnimations
+                          ? Duration.zero
+                          : AppMotion.quick,
+                      child: Text(
+                        range == null
+                            ? 'All invoice dates'
+                            : '${shortDate.format(range!.start)} – ${shortDate.format(range!.end)}',
+                        key: ValueKey(range),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _pickRange(context),
+                    child: Text(range == null ? 'Filter' : 'Change'),
+                  ),
+                  if (range != null)
+                    IconButton(
+                      tooltip: 'Clear date filter',
+                      onPressed: () => setState(() => range = null),
+                      icon: const Icon(Icons.clear),
+                    ),
+                ],
               ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              selectedRange == null ? 'This month' : 'Selected period',
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
             ),
             Text(
-              '${ranked.length} customers',
-              style: Theme.of(context).textTheme.bodySmall,
+              selectedRange == null
+                  ? _monthName(now)
+                  : '${shortDate.format(selectedRange.start)} – ${shortDate.format(selectedRange.end)}',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
-          ],
-        ),
-        const SizedBox(height: 9),
-        if (ranked.isEmpty)
-          const EmptyState(
-            icon: Icons.insights_outlined,
-            title: 'No analytics yet',
-            message:
-                'Create invoices to start seeing customer and collection insights.',
-          )
-        else
-          ...ranked.take(10).map((stat) {
-            Customer? customer;
-            for (final c in customers) {
-              if (c.name == stat.name) {
-                customer = c;
-                break;
-              }
-            }
-            final balance = math.max(0, stat.invoiced - stat.paid);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: AppCard(
-                onTap: customer == null
-                    ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              CustomerProfileScreen(customer: customer!),
-                        ),
-                      ),
-                child: Column(
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 760 ? 4 : 2;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: constraints.maxWidth < 360 ? 1.38 : 1.55,
                   children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 20,
-                          child: Text(
-                            stat.name.isEmpty
-                                ? '?'
-                                : stat.name[0].toUpperCase(),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                stat.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                '${stat.invoices} invoice${stat.invoices == 1 ? '' : 's'}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              money.format(stat.invoiced),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            Text(
-                              balance <= .01
-                                  ? 'Paid in full'
-                                  : '${money.format(balance)} due',
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                        if (customer != null)
-                          const Icon(Icons.chevron_right_rounded),
-                      ],
+                    _metric(
+                      context,
+                      'Invoiced',
+                      compactMoney(invoiced),
+                      Icons.receipt_long_outlined,
                     ),
-                    const SizedBox(height: 10),
-                    LinearProgressIndicator(
-                      value: stat.invoiced <= 0
-                          ? 0
-                          : (stat.paid / stat.invoiced).clamp(0, 1).toDouble(),
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(20),
+                    _metric(
+                      context,
+                      'Collected',
+                      compactMoney(collected),
+                      Icons.payments_outlined,
+                    ),
+                    _metric(
+                      context,
+                      'Outstanding',
+                      compactMoney(outstanding),
+                      Icons.account_balance_wallet_outlined,
+                    ),
+                    _metric(
+                      context,
+                      'Overdue',
+                      '${overdue.length}',
+                      Icons.warning_amber_rounded,
                     ),
                   ],
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            _collectionCard(context, collection, collected, invoiced),
+            const SizedBox(height: 14),
+            _trend(context, active),
+            const SizedBox(height: 14),
+            _health(context, active.length, paid, overdue.length, drafts),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Customer performance',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
-              ),
-            );
-          }),
-      ],
+                Text(
+                  '${ranked.length} customers',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            if (ranked.isEmpty)
+              const EmptyState(
+                icon: Icons.insights_outlined,
+                title: 'No analytics yet',
+                message:
+                    'Create invoices to start seeing customer and collection insights.',
+              )
+            else
+              ...ranked.take(10).map((stat) {
+                Customer? customer;
+                for (final c in customers) {
+                  if (c.name == stat.name) {
+                    customer = c;
+                    break;
+                  }
+                }
+                final balance = math.max(0, stat.invoiced - stat.paid);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: AppCard(
+                    onTap: customer == null
+                        ? null
+                        : () => Navigator.push(
+                              context,
+                              AppMotion.pageRoute(context,
+                                builder: (_) => CustomerProfileScreen(
+                                  customer: customer!,
+                                ),
+                              ),
+                            ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 20,
+                              child: Text(
+                                stat.name.isEmpty
+                                    ? '?'
+                                    : stat.name[0].toUpperCase(),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    stat.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${stat.invoices} invoice${stat.invoices == 1 ? '' : 's'}',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 124),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      money.format(stat.invoiced),
+                                      maxLines: 1,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      balance <= .01
+                                          ? 'Paid in full'
+                                          : '${money.format(balance)} due',
+                                      maxLines: 1,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (customer != null)
+                              const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        LinearProgressIndicator(
+                          value: stat.invoiced <= 0
+                              ? 0
+                              : (stat.paid / stat.invoiced)
+                                    .clamp(0, 1)
+                                    .toDouble(),
+                          minHeight: 6,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
     );
   }
 
@@ -392,7 +462,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       );
       labels.add(_monthShort(date.month));
     }
-    final maxValue = values.fold<double>(0, math.max);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,46 +478,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 15),
-          SizedBox(
-            height: 135,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(values.length, (index) {
-                final fraction = maxValue <= 0 ? .04 : values[index] / maxValue;
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          values[index] == 0
-                              ? '—'
-                              : compactMoney(values[index]),
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 5),
-                        Container(
-                          height: 72 * fraction + 4,
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: .72),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          labels[index],
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
+          ReportTrendChart(values: values, labels: labels),
         ],
       ),
     );
@@ -492,11 +522,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       children: [
         Icon(icon, size: 21),
         const Spacer(),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+          ),
         ),
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
       ],
     ),
   );
@@ -600,6 +641,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           name: 'My Business',
           businessType: 'Other',
         );
+    if (!mounted || _isExporting) return;
+    setState(() => _isExporting = true);
     try {
       if (format == 'csv') {
         await ReportExportService.shareCsv(invoices, business);
@@ -615,6 +658,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 }

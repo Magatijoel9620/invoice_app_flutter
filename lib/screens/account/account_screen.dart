@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_easy/screens/auth/auth_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../app/design_tokens.dart';
+import '../../core/errors/app_error.dart';
 import '../../providers/app_providers.dart';
 import '../../services/cloud_config.dart';
-import '../../services/sync_status.dart';
-import '../../core/errors/app_error.dart';
 import '../about/about_screen.dart';
+import '../help_guide_screen.dart';
+import '../subscription_screen.dart';
+import '../widgets/sync_status_card.dart';
 
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
@@ -115,6 +119,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _signOut() async {
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
         content: const Text(
@@ -142,7 +147,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AuthScreen()),
+        AppMotion.pageRoute(context,builder: (_) => const AuthScreen()),
         (route) => false,
       );
     } catch (e) {
@@ -162,6 +167,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _deleteAccount() async {
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: AppMotion.overlayStyle(context),
       builder: (_) => AlertDialog(
         title: const Text('Delete account?'),
         content: const Text(
@@ -202,9 +208,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final sync = ref.watch(syncStatusProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Account')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                child: Text(
+                  'Account profile',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -249,42 +268,26 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(_syncIcon(sync.state)),
-                  title: Text(_syncTitle(sync)),
-                  subtitle: Text(
-                    sync.pending == 0
-                        ? 'No pending local changes'
-                        : '${sync.pending} change(s) waiting to sync${sync.failed > 0 ? ' • ${sync.failed} need attention' : ''}. Your local data is safe.',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Sync now',
-                    onPressed: sync.state == SyncState.syncing ? null : _sync,
-                    icon: const Icon(Icons.sync),
-                  ),
-                ),
-                if (sync.lastSyncedAt != null)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: 72,
-                      right: 16,
-                      bottom: 14,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Last sync: ${sync.lastSyncedAt}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+            child: Text(
+              'Device and sync',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
+          SyncStatusCard(status: sync, onSync: _sync),
           const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+            child: Text(
+              'Sign-in and security',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           Card(
             child: Column(
               children: [
@@ -350,7 +353,46 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(
                 context,
-              ).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+              ).push(AppMotion.pageRoute(context,builder: (_) => const AboutScreen())),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+            child: Text(
+              'Billing and help',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined),
+                  title: const Text('Subscription'),
+                  subtitle: const Text('Review plan, access and payment history'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    AppMotion.pageRoute(context,
+                      builder: (_) => const SubscriptionScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: const Text('Help & Guide'),
+                  subtitle: const Text('Search setup and everyday workflows'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    AppMotion.pageRoute(context,
+                      builder: (_) => HelpGuideScreen(userId: user?.id),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 24),
@@ -361,21 +403,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+);
   }
 
-  IconData _syncIcon(SyncState state) => switch (state) {
-    SyncState.syncing => Icons.sync,
-    SyncState.success => Icons.cloud_done_outlined,
-    SyncState.error => Icons.cloud_off_outlined,
-    SyncState.idle => Icons.cloud_outlined,
-    SyncState.offline => Icons.cloud_off_outlined,
-  };
-  String _syncTitle(SyncStatus status) => switch (status.state) {
-    SyncState.syncing => 'Syncing…',
-    SyncState.success => 'Cloud synced',
-    SyncState.error => 'Sync error',
-    SyncState.idle => 'Ready to sync',
-    SyncState.offline => 'Cloud offline',
-  };
 }

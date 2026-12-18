@@ -87,7 +87,11 @@ class Subscription {
   int? get daysRemaining {
     final end = accessEndsAt;
     if (end == null) return null;
-    final value = end.difference(DateTime.now().toUtc()).inDays;
+    final now = DateTime.now().toUtc();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final endUtc = end.toUtc();
+    final endDay = DateTime.utc(endUtc.year, endUtc.month, endUtc.day);
+    final value = endDay.difference(today).inDays;
     return value < 0 ? 0 : value;
   }
 

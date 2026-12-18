@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/design_tokens.dart';
 import '../core/formatters.dart';
 import '../core/invoice_status.dart';
 import '../models/customer.dart';
@@ -38,9 +39,23 @@ class CustomerProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Customer profile')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 40),
-        children: [
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 520;
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              constraints.maxWidth >= 720 ? 28 : 18,
+              10,
+              constraints.maxWidth >= 720 ? 28 : 18,
+              40,
+            ),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
           AppCard(
             child: Row(
               children: [
@@ -87,15 +102,20 @@ class CustomerProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              Expanded(
+              SizedBox(
+                width: compact ? (constraints.maxWidth - 18 * 2 - AppSpacing.sm) / 2 : 190,
                 child: _metric(context, 'Invoiced', money.format(invoiced)),
               ),
-              const SizedBox(width: 10),
-              Expanded(child: _metric(context, 'Paid', money.format(paid))),
-              const SizedBox(width: 10),
-              Expanded(
+              SizedBox(
+                width: compact ? (constraints.maxWidth - 18 * 2 - AppSpacing.sm) / 2 : 190,
+                child: _metric(context, 'Paid', money.format(paid)),
+              ),
+              SizedBox(
+                width: compact ? (constraints.maxWidth - 18 * 2 - AppSpacing.sm) / 2 : 190,
                 child: _metric(context, 'Balance', money.format(balance)),
               ),
             ],
@@ -104,7 +124,7 @@ class CustomerProfileScreen extends ConsumerWidget {
           FilledButton.icon(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
+              AppMotion.pageRoute(context,
                 builder: (_) =>
                     CreateInvoiceScreen(preselectedCustomerId: customer.id),
               ),
@@ -136,7 +156,7 @@ class CustomerProfileScreen extends ConsumerWidget {
                 child: AppCard(
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    AppMotion.pageRoute(context,
                       builder: (_) =>
                           InvoiceDetailsScreen(invoiceId: invoice.id),
                     ),
@@ -166,18 +186,30 @@ class CustomerProfileScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      Text(
-                        money.format(invoice.total(invoice.vatRate)),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          money.format(invoice.total(invoice.vatRate)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xs),
                       const Icon(Icons.chevron_right),
                     ],
                   ),
                 ),
               ),
             ),
-        ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/design_tokens.dart';
 import '../core/formatters.dart';
 import '../core/invoice_status.dart';
 import '../models/invoice.dart';
@@ -90,6 +91,7 @@ class _InvoiceListState extends ConsumerState<InvoiceListScreen> {
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(
+                          tooltip: 'Clear search',
                           onPressed: () {
                             search.clear();
                             setState(() => query = '');
@@ -111,116 +113,167 @@ class _InvoiceListState extends ConsumerState<InvoiceListScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              if (list.isEmpty)
-                EmptyState(
-                  icon: normalized.isNotEmpty || filter != null
-                      ? Icons.search_off_rounded
-                      : Icons.receipt_long_outlined,
-                  title: normalized.isNotEmpty || filter != null
-                      ? 'No matching invoices'
-                      : 'No invoices yet',
-                  message: normalized.isNotEmpty || filter != null
-                      ? 'Try another search or clear the filter.'
-                      : 'Create your first invoice and it will appear here.',
-                  actionLabel: normalized.isEmpty && filter == null
-                      ? 'Create invoice'
-                      : null,
-                  onAction: normalized.isEmpty && filter == null
-                      ? widget.onCreate
-                      : null,
-                )
-              else
-                ...list.map(
-                  (invoice) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: AppCard(
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              InvoiceDetailsScreen(invoiceId: invoice.id),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: _statusColor(
-                              effectiveInvoiceStatus(invoice, invoice.vatRate),
-                            ).withValues(alpha: .12),
-                            child: Icon(
-                              _statusIcon(
-                                effectiveInvoiceStatus(
-                                  invoice,
-                                  invoice.vatRate,
-                                ),
-                              ),
-                              color: _statusColor(
-                                effectiveInvoiceStatus(
-                                  invoice,
-                                  invoice.vatRate,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  invoice.number,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(invoice.customerName),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${shortDate.format(invoice.issueDate)} • Due ${shortDate.format(invoice.dueDate)}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                money.format(invoice.total(invoice.vatRate)),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                invoiceStatusLabel(
-                                  effectiveInvoiceStatus(
-                                    invoice,
-                                    invoice.vatRate,
-                                  ),
-                                ).toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: _statusColor(
-                                    effectiveInvoiceStatus(
-                                      invoice,
-                                      invoice.vatRate,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Icon(Icons.chevron_right),
-                        ],
-                      ),
+              AnimatedSize(
+                duration: MediaQuery.of(context).disableAnimations
+                    ? Duration.zero
+                    : AppMotion.standard,
+                curve: AppMotion.enterCurve,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.of(context).disableAnimations
+                      ? Duration.zero
+                      : AppMotion.standard,
+                  switchInCurve: AppMotion.enterCurve,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, .025),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
                     ),
                   ),
+                  child: list.isEmpty
+                      ? KeyedSubtree(
+                          key: ValueKey('invoice-empty-$normalized-$filter'),
+                          child: EmptyState(
+                            icon: normalized.isNotEmpty || filter != null
+                                ? Icons.search_off_rounded
+                                : Icons.receipt_long_outlined,
+                            title: normalized.isNotEmpty || filter != null
+                                ? 'No matching invoices'
+                                : 'No invoices yet',
+                            message: normalized.isNotEmpty || filter != null
+                                ? 'Try another search or clear the filter.'
+                                : 'Create your first invoice and it will appear here.',
+                            actionLabel: normalized.isEmpty && filter == null
+                                ? 'Create invoice'
+                                : null,
+                            onAction: normalized.isEmpty && filter == null
+                                ? widget.onCreate
+                                : null,
+                          ),
+                        )
+                      : Column(
+                          key: ValueKey(
+                            'invoice-results-${list.map((item) => item.id).join('|')}',
+                          ),
+                          children: [
+                            for (final invoice in list)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _invoiceCard(invoice),
+                              ),
+                          ],
+                        ),
                 ),
+              ),
             ],
           ),
+        );
+      },
+    );
+  }
+
+  Widget _invoiceCard(Invoice invoice) {
+    final status = effectiveInvoiceStatus(invoice, invoice.vatRate);
+    final color = _statusColor(status);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 380;
+        final details = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              invoice.number,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              invoice.customerName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '${shortDate.format(invoice.issueDate)} • Due ${shortDate.format(invoice.dueDate)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        );
+        final amount = Column(
+          crossAxisAlignment: compact
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.end,
+          children: [
+            Text(
+              money.format(invoice.total(invoice.vatRate)),
+              maxLines: 2,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              invoiceStatusLabel(status).toUpperCase(),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        );
+        return AppCard(
+          padding: const EdgeInsets.all(14),
+          onTap: () => Navigator.push(
+            context,
+            AppMotion.pageRoute<void>(
+              context,
+              builder: (_) => InvoiceDetailsScreen(invoiceId: invoice.id),
+            ),
+          ),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: color.withValues(alpha: .12),
+                          child: Icon(
+                            _statusIcon(status),
+                            color: color,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: details),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
+                    const Divider(height: 18),
+                    Align(alignment: Alignment.centerRight, child: amount),
+                  ],
+                )
+              : Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: color.withValues(alpha: .12),
+                      child: Icon(_statusIcon(status), color: color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: details),
+                    const SizedBox(width: 8),
+                    Flexible(child: amount),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
         );
       },
     );

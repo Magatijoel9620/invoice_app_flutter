@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/design_tokens.dart';
 import '../core/formatters.dart';
 import '../core/invoice_status.dart';
 import '../models/invoice.dart';
@@ -12,15 +13,66 @@ import 'widgets/app_card.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/stat_card.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   final VoidCallback onCreateInvoice;
 
   const DashboardScreen({super.key, required this.onCreateInvoice});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _revealController;
+  late final List<CurvedAnimation> _sectionAnimations;
+
+  bool _revealStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _revealController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 760),
+    );
+    _sectionAnimations = List.generate(12, (index) {
+      final start = (index * 0.105).clamp(0.0, 0.72).toDouble();
+      return CurvedAnimation(
+        parent: _revealController,
+        curve: Interval(start, 1, curve: AppMotion.enterCurve),
+      );
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _revealController.value = 1;
+      _revealStarted = true;
+    } else if (!_revealStarted) {
+      _revealStarted = true;
+      _revealController.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final animation in _sectionAnimations) {
+      animation.dispose();
+    }
+    _revealController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final business = ref.watch(businessProvider);
     final invoices = ref.watch(invoicesProvider);
+
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -30,37 +82,72 @@ class DashboardScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
         children: [
-          business.when(
-            data: (b) => _greeting(context, b.name),
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => _errorCard(
-              context,
-              'Business unavailable',
-              '$e',
-              () => ref.invalidate(businessProvider),
+          _reveal(
+            context,
+            index: 0,
+            reduceMotion: reduceMotion,
+            child: business.when(
+              data: (b) => _greeting(context, b.name),
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => _errorCard(
+                context,
+                'Business unavailable',
+                '$e',
+                () => ref.invalidate(businessProvider),
+              ),
             ),
           ),
 
           const SizedBox(height: 16),
 
-          _hero(context),
+          _reveal(
+            context,
+            index: 1,
+            reduceMotion: reduceMotion,
+            child: _hero(context),
+          ),
 
           const SizedBox(height: 18),
 
-          invoices.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(36),
-              child: Center(child: CircularProgressIndicator()),
+          AnimatedSwitcher(
+            duration: reduceMotion ? Duration.zero : AppMotion.standard,
+            switchInCurve: AppMotion.enterCurve,
+            child: invoices.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(36),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (e, _) => _errorCard(
+                context,
+                'Could not load invoices',
+                'Your dashboard could not be refreshed.',
+                () => ref.invalidate(invoicesProvider),
+              ),
+              data: (items) => _content(context, ref, items),
             ),
-            error: (e, _) => _errorCard(
-              context,
-              'Could not load invoices',
-              'Your dashboard could not be refreshed.',
-              () => ref.invalidate(invoicesProvider),
-            ),
-            data: (items) => _content(context, ref, items),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _reveal(
+    BuildContext context, {
+    required int index,
+    required bool reduceMotion,
+    required Widget child,
+  }) {
+    if (reduceMotion) return child;
+    final animation = _sectionAnimations[index.clamp(0, 11).toInt()];
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) => Opacity(
+        opacity: animation.value,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - animation.value)),
+          child: child,
+        ),
       ),
     );
   }
@@ -144,7 +231,7 @@ class DashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 15),
           FilledButton.tonalIcon(
-            onPressed: onCreateInvoice,
+            onPressed: widget.onCreateInvoice,
             icon: const Icon(Icons.add_rounded),
             label: const Text('Create invoice'),
           ),
@@ -191,35 +278,65 @@ class DashboardScreen extends ConsumerWidget {
         // ---------------------------------------------------------------------
         // KPI CARDS
         // ---------------------------------------------------------------------
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.55,
-          children: [
-            StatCard(
-              label: 'Invoiced',
-              value: compactMoney(invoiced),
-              icon: Icons.receipt_long_rounded,
-            ),
-            StatCard(
-              label: 'Collected',
-              value: compactMoney(collected),
-              icon: Icons.payments_rounded,
-            ),
-            StatCard(
-              label: 'Outstanding',
-              value: compactMoney(outstanding),
-              icon: Icons.account_balance_wallet_rounded,
-            ),
-            StatCard(
-              label: 'Overdue',
-              value: '$overdue',
-              icon: Icons.warning_amber_rounded,
-            ),
-          ],
+        _reveal(
+          context,
+          index: 2,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'This month',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    Text(
+                      'Invoiced · collected',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.55,
+                children: [
+                  StatCard(
+                    label: 'Invoiced',
+                    value: compactMoney(invoiced),
+                    icon: Icons.receipt_long_rounded,
+                  ),
+                  StatCard(
+                    label: 'Collected',
+                    value: compactMoney(collected),
+                    icon: Icons.payments_rounded,
+                  ),
+                  StatCard(
+                    label: 'Outstanding',
+                    value: compactMoney(outstanding),
+                    icon: Icons.account_balance_wallet_rounded,
+                  ),
+                  StatCard(
+                    label: 'Overdue',
+                    value: '$overdue',
+                    icon: Icons.warning_amber_rounded,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
 
         const SizedBox(height: 18),
@@ -227,36 +344,50 @@ class DashboardScreen extends ConsumerWidget {
         // ---------------------------------------------------------------------
         // COLLECTION TREND
         // ---------------------------------------------------------------------
-        _collectionTrendCard(context, active),
+        _reveal(
+          context,
+          index: 3,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: _collectionTrendCard(context, active),
+        ),
 
         const SizedBox(height: 18),
 
         // ---------------------------------------------------------------------
         // FINANCIAL / STATUS VISUALS
         // ---------------------------------------------------------------------
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 850;
+        _reveal(
+          context,
+          index: 4,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 850;
 
-            final financialCard = _financialSummaryCard(context, active);
+              final financialCard = _financialSummaryCard(context, active);
 
-            final statusCard = _invoiceStatusCard(context, active);
+              final statusCard = _invoiceStatusCard(context, active);
 
-            if (wide) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              if (wide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: financialCard),
+                    const SizedBox(width: 14),
+                    Expanded(child: statusCard),
+                  ],
+                );
+              }
+
+              return Column(
                 children: [
-                  Expanded(child: financialCard),
-                  const SizedBox(width: 14),
-                  Expanded(child: statusCard),
+                  financialCard,
+                  const SizedBox(height: 14),
+                  statusCard,
                 ],
               );
-            }
-
-            return Column(
-              children: [financialCard, const SizedBox(height: 14), statusCard],
-            );
-          },
+            },
+          ),
         ),
 
         const SizedBox(height: 22),
@@ -264,23 +395,28 @@ class DashboardScreen extends ConsumerWidget {
         // ---------------------------------------------------------------------
         // RECENT INVOICES
         // ---------------------------------------------------------------------
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Recent invoices',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        _reveal(
+          context,
+          index: 5,
+          reduceMotion: MediaQuery.of(context).disableAnimations,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent invoices',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+                ),
               ),
-            ),
-            if (active.isNotEmpty)
-              IconButton(
-                tooltip: 'Refresh',
-                onPressed: () => ref.invalidate(invoicesProvider),
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-          ],
+              if (active.isNotEmpty)
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: () => ref.invalidate(invoicesProvider),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+            ],
+          ),
         ),
 
         const SizedBox(height: 7),
@@ -291,25 +427,32 @@ class DashboardScreen extends ConsumerWidget {
             title: 'Your first invoice is waiting',
             message: 'Create an invoice to start tracking sales and payments.',
             actionLabel: 'Create invoice',
-            onAction: onCreateInvoice,
+            onAction: widget.onCreateInvoice,
           )
         else
-          ...active
-              .take(5)
-              .map(
-                (i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: AppCard(
-                    onTap: () => Navigator.push(
+          ...active.take(5).toList().asMap().entries.map((entry) {
+            final index = entry.key;
+            final invoice = entry.value;
+            return _reveal(
+              context,
+              index: 6 + index,
+              reduceMotion: MediaQuery.of(context).disableAnimations,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: AppCard(
+                  onTap: () => Navigator.push(
+                    context,
+                    AppMotion.pageRoute(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => InvoiceDetailsScreen(invoiceId: i.id),
-                      ),
+                      builder: (_) =>
+                          InvoiceDetailsScreen(invoiceId: invoice.id),
                     ),
-                    child: _invoiceRow(context, i),
                   ),
+                  child: _invoiceRow(context, invoice),
                 ),
               ),
+            );
+          }),
       ],
     );
   }
@@ -521,6 +664,8 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               Text(
                 i.number,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
@@ -535,19 +680,32 @@ class DashboardScreen extends ConsumerWidget {
             ],
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              money.format(i.total(i.vatRate)),
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              invoiceStatusLabel(status).toUpperCase(),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ],
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 112),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    money.format(i.total(i.vatRate)),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                invoiceStatusLabel(status).toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -666,10 +824,11 @@ class _TrendLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Row(
+    return Wrap(
+      spacing: 20,
+      runSpacing: 8,
       children: [
         _LegendDot(color: scheme.primary, label: 'Invoiced'),
-        const SizedBox(width: 20),
         _LegendDot(color: scheme.secondary, label: 'Collected'),
       ],
     );
@@ -716,71 +875,116 @@ class _InvoiceTrendChart extends StatefulWidget {
 }
 
 class _InvoiceTrendChartState extends State<_InvoiceTrendChart> {
-  int? selectedIndex;
+  int? selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final chartHeight = constraints.maxWidth < 500 ? 190.0 : 220.0;
+        final pointCount = widget.points.length;
+        final validSelectedIndex =
+            selectedIndex != null &&
+                selectedIndex! >= 0 &&
+                selectedIndex! < pointCount
+            ? selectedIndex
+            : null;
+        final nextIndex = pointCount == 0
+            ? null
+            : validSelectedIndex == null
+            ? 0
+            : (validSelectedIndex + 1).clamp(0, pointCount - 1).toInt();
+        final previousIndex = pointCount == 0
+            ? null
+            : validSelectedIndex == null
+            ? pointCount - 1
+            : (validSelectedIndex - 1).clamp(0, pointCount - 1).toInt();
+        final selectedPoint = validSelectedIndex == null
+            ? null
+            : widget.points[validSelectedIndex];
+        final nextPoint = nextIndex == null ? null : widget.points[nextIndex];
+        final previousPoint = previousIndex == null
+            ? null
+            : widget.points[previousIndex];
 
-        return MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onHover: (event) {
-            final index = _indexAtPosition(
-              event.localPosition,
-              constraints.maxWidth,
-            );
+        String describe(_InvoiceTrendPoint point) =>
+            '${point.month}: invoiced ${compactMoney(point.invoiced)}, '
+            'collected ${compactMoney(point.collected)}.';
 
-            if (index != null && index != selectedIndex) {
-              setState(() => selectedIndex = index);
-            }
-          },
-          onExit: (_) {
-            setState(() => selectedIndex = null);
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) {
-              final index = _indexAtPosition(
-                details.localPosition,
-                constraints.maxWidth,
-              );
-
-              if (index != null) {
-                setState(() {
-                  selectedIndex = selectedIndex == index ? null : index;
-                });
-              }
-            },
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                SizedBox(
-                  height: chartHeight,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _InvoiceTrendPainter(
-                      points: widget.points,
-                      selectedIndex: selectedIndex,
-                      invoicedColor: Theme.of(context).colorScheme.primary,
-                      collectedColor: Theme.of(context).colorScheme.secondary,
-                      gridColor: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: .35),
-                      surfaceColor: Theme.of(context).colorScheme.surface,
+        return Semantics(
+          container: true,
+          label: 'Monthly invoice and collection trend for the last six months',
+          value: selectedPoint == null
+              ? 'No month selected.'
+              : describe(selectedPoint),
+          increasedValue: nextPoint == null ? null : describe(nextPoint),
+          decreasedValue: previousPoint == null
+              ? null
+              : describe(previousPoint),
+          onIncrease: nextPoint == null
+              ? null
+              : () => setState(() => selectedIndex = nextIndex),
+          onDecrease: previousPoint == null
+              ? null
+              : () => setState(() => selectedIndex = previousIndex),
+          child: ExcludeSemantics(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onHover: (event) {
+                final index = _indexAtPosition(
+                  event.localPosition,
+                  constraints.maxWidth,
+                );
+                if (index != null && index != selectedIndex) {
+                  setState(() => selectedIndex = index);
+                }
+              },
+              onExit: (_) => setState(() => selectedIndex = null),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  final index = _indexAtPosition(
+                    details.localPosition,
+                    constraints.maxWidth,
+                  );
+                  if (index != null) {
+                    setState(() {
+                      selectedIndex = selectedIndex == index ? null : index;
+                    });
+                  }
+                },
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SizedBox(
+                      height: chartHeight,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _InvoiceTrendPainter(
+                          points: widget.points,
+                          selectedIndex: validSelectedIndex,
+                          invoicedColor: Theme.of(context).colorScheme.primary,
+                          collectedColor: Theme.of(
+                            context,
+                          ).colorScheme.secondary,
+                          gridColor: Theme.of(
+                            context,
+                          ).colorScheme.outlineVariant.withValues(alpha: .35),
+                          surfaceColor: Theme.of(context).colorScheme.surface,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (validSelectedIndex != null)
+                      _InvoiceTrendTooltip(
+                        point: widget.points[validSelectedIndex],
+                        index: validSelectedIndex,
+                        count: widget.points.length,
+                        width: constraints.maxWidth,
+                        height: chartHeight,
+                      ),
+                  ],
                 ),
-                if (selectedIndex != null)
-                  _InvoiceTrendTooltip(
-                    point: widget.points[selectedIndex!],
-                    index: selectedIndex!,
-                    count: widget.points.length,
-                    width: constraints.maxWidth,
-                    height: chartHeight,
-                  ),
-              ],
+              ),
             ),
           ),
         );
@@ -789,15 +993,11 @@ class _InvoiceTrendChartState extends State<_InvoiceTrendChart> {
   }
 
   int? _indexAtPosition(Offset position, double width) {
-    if (widget.points.isEmpty) {
-      return null;
-    }
+    if (widget.points.isEmpty) return null;
 
     const left = 14.0;
     const right = 14.0;
-
     final usableWidth = width - left - right;
-
     var closestIndex = 0;
     var closestDistance = double.infinity;
 
@@ -805,9 +1005,7 @@ class _InvoiceTrendChartState extends State<_InvoiceTrendChart> {
       final x = widget.points.length == 1
           ? width / 2
           : left + usableWidth * (i / (widget.points.length - 1));
-
       final distance = (position.dx - x).abs();
-
       if (distance < closestDistance) {
         closestDistance = distance;
         closestIndex = i;
@@ -1197,13 +1395,11 @@ class _FinancialBarChartState extends State<_FinancialBarChart> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     final values = [
       ('Invoiced', widget.invoiced, scheme.primary),
       ('Collected', widget.collected, scheme.secondary),
       ('Outstanding', widget.outstanding, scheme.tertiary),
     ];
-
     final maximum = values.fold<double>(
       0,
       (max, value) => math.max(max, value.$2),
@@ -1212,76 +1408,110 @@ class _FinancialBarChartState extends State<_FinancialBarChart> {
     return Column(
       children: List.generate(values.length, (index) {
         final item = values[index];
-
         final fraction = maximum <= 0
             ? 0.0
-            : (item.$2 / maximum).clamp(0.0, 1.0);
-
+            : (item.$2 / maximum).clamp(0.0, 1.0).toDouble();
         final selected = selectedIndex == index;
+
+        void toggleSelection() {
+          setState(() => selectedIndex = selected ? null : index);
+        }
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 13),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) {
-              setState(() => selectedIndex = index);
-            },
-            onExit: (_) {
-              setState(() => selectedIndex = null);
-            },
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  selectedIndex = selected ? null : index;
-                });
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.$1,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: selected ? item.$3 : null,
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: '${item.$1}: ${compactMoney(item.$2)}',
+            hint: 'Double tap to highlight this measure.',
+            onTap: toggleSelection,
+            child: ExcludeSemantics(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                onEnter: (_) {
+                  if (selectedIndex != index) {
+                    setState(() => selectedIndex = index);
+                  }
+                },
+                onExit: (_) {
+                  if (selectedIndex == index) {
+                    setState(() => selectedIndex = null);
+                  }
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: toggleSelection,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSizes.minTouchTarget,
+                    ),
+                    child: Center(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.$1,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: selected ? item.$3 : null,
+                                      ),
+                                ),
                               ),
-                        ),
-                      ),
-                      Text(
-                        compactMoney(item.$2),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Stack(
-                      children: [
-                        Container(
-                          height: selected ? 12 : 9,
-                          width: double.infinity,
-                          color: scheme.surfaceContainerHighest,
-                        ),
-                        FractionallySizedBox(
-                          widthFactor: fraction,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            height: selected ? 12 : 9,
-                            decoration: BoxDecoration(
-                              color: item.$3,
-                              borderRadius: BorderRadius.circular(999),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 112,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    compactMoney(item.$2),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: Stack(
+                              children: [
+                                Container(
+                                  height: selected ? 12 : 9,
+                                  width: double.infinity,
+                                  color: scheme.surfaceContainerHighest,
+                                ),
+                                FractionallySizedBox(
+                                  widthFactor: fraction,
+                                  child: AnimatedContainer(
+                                    duration: AppMotion.durationFor(
+                                      context,
+                                      AppMotion.quick,
+                                    ),
+                                    height: selected ? 12 : 9,
+                                    decoration: BoxDecoration(
+                                      color: item.$3,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1311,6 +1541,89 @@ class _StatusDonut extends StatefulWidget {
   State<_StatusDonut> createState() => _StatusDonutState();
 }
 
+class _StatusDonutPainter extends CustomPainter {
+  const _StatusDonutPainter({
+    required this.entries,
+    required this.selectedIndex,
+    required this.colors,
+    required this.surfaceColor,
+    required this.trackColor,
+  });
+
+  final List<_StatusSlice> entries;
+  final int? selectedIndex;
+  final List<Color> colors;
+  final Color surfaceColor;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final baseRadius = math.min(size.width, size.height) / 2 - 12;
+    const strokeWidth = 19.0;
+    final total = entries.fold<int>(0, (sum, entry) => sum + entry.count);
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, baseRadius, trackPaint);
+
+    if (total <= 0 || entries.isEmpty) return;
+
+    var startAngle = -math.pi / 2;
+    for (var index = 0; index < entries.length; index++) {
+      final count = entries[index].count;
+      if (count <= 0) continue;
+      final sweep = count / total * math.pi * 2;
+      final isSelected = selectedIndex == index;
+      final radius = baseRadius + (isSelected ? 3.0 : 0.0);
+      final paint = Paint()
+        ..color = colors[index % colors.length]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth + (isSelected ? 4 : 0)
+        ..strokeCap = StrokeCap.butt;
+      final gap = entries.length > 1 ? 0.025 : 0.0;
+      final visibleSweep = math.max(0.0, sweep - gap);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        visibleSweep,
+        false,
+        paint,
+      );
+      startAngle += sweep;
+    }
+
+    final centerPaint = Paint()..color = surfaceColor;
+    canvas.drawCircle(center, baseRadius - strokeWidth / 2 - 1, centerPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _StatusDonutPainter oldDelegate) =>
+      oldDelegate.entries != entries ||
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.colors != colors ||
+      oldDelegate.surfaceColor != surfaceColor ||
+      oldDelegate.trackColor != trackColor;
+}
+
+List<Color> _statusColors(ColorScheme scheme, int count) {
+  final palette = <Color>[
+    scheme.primary,
+    scheme.tertiary,
+    scheme.secondary,
+    scheme.error,
+    scheme.primaryContainer,
+    scheme.tertiaryContainer,
+    scheme.secondaryContainer,
+  ];
+  return List<Color>.generate(
+    count,
+    (index) => palette[index % palette.length],
+  );
+}
+
 class _StatusDonutState extends State<_StatusDonut> {
   int? selectedIndex;
 
@@ -1321,39 +1634,41 @@ class _StatusDonutState extends State<_StatusDonut> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final horizontal = constraints.maxWidth >= 520;
-
-        final donut = MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onExit: (_) {
-            setState(() => selectedIndex = null);
-          },
-          onHover: (event) {
-            final index = _hitTest(event.localPosition);
-
-            if (index != selectedIndex) {
-              setState(() => selectedIndex = index);
-            }
-          },
-          child: GestureDetector(
-            onTapUp: (details) {
-              final index = _hitTest(details.localPosition);
-
-              if (index != null) {
-                setState(() {
-                  selectedIndex = selectedIndex == index ? null : index;
-                });
-              }
-            },
-            child: SizedBox(
-              width: 200,
-              height: 200,
-              child: CustomPaint(
-                painter: _StatusDonutPainter(
-                  entries: widget.entries,
-                  selectedIndex: selectedIndex,
-                  colors: _statusColors(scheme, widget.entries.length),
-                  surfaceColor: scheme.surface,
-                  trackColor: scheme.surfaceContainerHighest,
+        final donut = Semantics(
+          label: 'Invoice status donut chart',
+          hint:
+              'Use the status list beside or below the chart to select a category.',
+          child: ExcludeSemantics(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onExit: (_) => setState(() => selectedIndex = null),
+              onHover: (event) {
+                final index = _hitTest(event.localPosition);
+                if (index != selectedIndex) {
+                  setState(() => selectedIndex = index);
+                }
+              },
+              child: GestureDetector(
+                onTapUp: (details) {
+                  final index = _hitTest(details.localPosition);
+                  if (index != null) {
+                    setState(() {
+                      selectedIndex = selectedIndex == index ? null : index;
+                    });
+                  }
+                },
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: CustomPaint(
+                    painter: _StatusDonutPainter(
+                      entries: widget.entries,
+                      selectedIndex: selectedIndex,
+                      colors: _statusColors(scheme, widget.entries.length),
+                      surfaceColor: scheme.surface,
+                      trackColor: scheme.surfaceContainerHighest,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1388,40 +1703,24 @@ class _StatusDonutState extends State<_StatusDonut> {
 
   int? _hitTest(Offset position) {
     const size = 200.0;
-
     final center = const Offset(size / 2, size / 2);
-
     final distance = (position - center).distance;
-
-    if (distance < 40 || distance > 88) {
-      return null;
-    }
+    if (distance < 40 || distance > 88) return null;
 
     final dx = position.dx - center.dx;
     final dy = position.dy - center.dy;
-
     var angle = math.atan2(dy, dx) + math.pi / 2;
-
-    if (angle < 0) {
-      angle += math.pi * 2;
-    }
+    if (angle < 0) angle += math.pi * 2;
 
     final total = widget.entries.fold<int>(0, (sum, item) => sum + item.count);
-
     if (total <= 0) return null;
 
     var start = 0.0;
-
     for (var i = 0; i < widget.entries.length; i++) {
       final sweep = widget.entries[i].count / total * math.pi * 2;
-
-      if (angle >= start && angle <= start + sweep) {
-        return i;
-      }
-
+      if (angle >= start && angle <= start + sweep) return i;
       start += sweep;
     }
-
     return null;
   }
 }
@@ -1450,58 +1749,78 @@ class _StatusLegend extends StatelessWidget {
     return Column(
       children: List.generate(entries.length, (index) {
         final item = entries[index];
-
         final percentage = total <= 0 ? 0.0 : item.count / total * 100;
-
         final selected = selectedIndex == index;
+        final label = invoiceStatusLabel(item.status);
+        final semanticLabel =
+            '$label, ${item.count} invoices, ${percentage.toStringAsFixed(0)} percent';
 
         return Padding(
-          padding: const EdgeInsets.only(bottom: 9),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(9),
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: semanticLabel,
             onTap: () => onSelect(index),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: selected ? 11 : 9,
-                    height: selected ? 11 : 9,
-                    decoration: BoxDecoration(
-                      color: colors[index],
-                      shape: BoxShape.circle,
+            child: ExcludeSemantics(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => onSelect(index),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSizes.minTouchTarget,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: AppMotion.durationFor(
+                            context,
+                            AppMotion.quick,
+                          ),
+                          width: selected ? 11 : 9,
+                          height: selected ? 11 : 9,
+                          decoration: BoxDecoration(
+                            color: colors[index],
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  fontWeight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                        Text(
+                          '${item.count}',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 48,
+                          child: Text(
+                            '${percentage.toStringAsFixed(0)}%',
+                            textAlign: TextAlign.end,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      invoiceStatusLabel(item.status),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: selected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${item.count}',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 48,
-                    child: Text(
-                      '${percentage.toStringAsFixed(0)}%',
-                      textAlign: TextAlign.end,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1509,150 +1828,4 @@ class _StatusLegend extends StatelessWidget {
       }),
     );
   }
-}
-
-// =============================================================================
-// STATUS DONUT PAINTER
-// =============================================================================
-
-class _StatusDonutPainter extends CustomPainter {
-  const _StatusDonutPainter({
-    required this.entries,
-    required this.selectedIndex,
-    required this.colors,
-    required this.surfaceColor,
-    required this.trackColor,
-  });
-
-  final List<_StatusSlice> entries;
-  final int? selectedIndex;
-  final List<Color> colors;
-  final Color surfaceColor;
-  final Color trackColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-
-    final total = entries.fold<int>(0, (sum, item) => sum + item.count);
-
-    final track = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 28;
-
-    canvas.drawCircle(center, 58, track);
-
-    if (total <= 0) {
-      _drawCenter(canvas, center, '0', 'invoices');
-      return;
-    }
-
-    var start = -math.pi / 2;
-
-    for (var i = 0; i < entries.length; i++) {
-      final sweep = entries[i].count / total * math.pi * 2;
-
-      if (sweep <= 0) continue;
-
-      final selected = selectedIndex == i;
-
-      final paint = Paint()
-        ..color = colors[i]
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = selected ? 34 : 28
-        ..strokeCap = StrokeCap.butt;
-
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: 58),
-        start + .018,
-        math.max(0, sweep - .036),
-        false,
-        paint,
-      );
-
-      start += sweep;
-    }
-
-    final centerCount = selectedIndex == null
-        ? total
-        : entries[selectedIndex!].count;
-
-    final centerLabel = selectedIndex == null
-        ? 'invoices'
-        : invoiceStatusLabel(entries[selectedIndex!].status);
-
-    _drawCenter(canvas, center, '$centerCount', centerLabel);
-  }
-
-  void _drawCenter(Canvas canvas, Offset center, String value, String label) {
-    final valueColor = surfaceColor.computeLuminance() > .5
-        ? Colors.black
-        : Colors.white;
-
-    final secondaryColor = surfaceColor.computeLuminance() > .5
-        ? Colors.black54
-        : Colors.white70;
-
-    final valuePainter = TextPainter(
-      text: TextSpan(
-        text: value,
-        style: TextStyle(
-          color: valueColor,
-          fontSize: 25,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    final labelPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: secondaryColor,
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    valuePainter.paint(
-      canvas,
-      Offset(center.dx - valuePainter.width / 2, center.dy - 18),
-    );
-
-    labelPainter.paint(
-      canvas,
-      Offset(center.dx - labelPainter.width / 2, center.dy + 10),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _StatusDonutPainter oldDelegate) {
-    return oldDelegate.entries != entries ||
-        oldDelegate.selectedIndex != selectedIndex ||
-        oldDelegate.colors != colors ||
-        oldDelegate.surfaceColor != surfaceColor ||
-        oldDelegate.trackColor != trackColor;
-  }
-}
-
-// =============================================================================
-// STATUS COLORS
-// =============================================================================
-
-List<Color> _statusColors(ColorScheme scheme, int count) {
-  final palette = [
-    scheme.primary,
-    scheme.secondary,
-    scheme.tertiary,
-    scheme.primaryContainer,
-    scheme.secondaryContainer,
-    scheme.tertiaryContainer,
-    scheme.outline,
-  ];
-
-  return List.generate(count, (index) => palette[index % palette.length]);
 }
